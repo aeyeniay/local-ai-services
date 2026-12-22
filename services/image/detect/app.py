@@ -11,7 +11,7 @@ import base64
 app = Flask(__name__)
 CORS(app)  # Enable CORS for all routes
 
-# Gemma3 model konfigürasyonu
+# Model settings
 OLLAMA_BASE_URL = os.getenv("OLLAMA_BASE_URL", "http://127.0.0.1:11434")
 MODEL_NAME = os.getenv("MODEL_NAME", "gemma3:27b")
 CONFIDENCE_THRESHOLD = float(os.getenv("CONFIDENCE_THRESHOLD", "0.5"))
@@ -28,54 +28,52 @@ def health():
 @app.route('/detect', methods=['POST'])
 def detect_objects():
     try:
-        # Form verilerini al
+        # Read the form data
         image_file = request.files.get('image')
         confidence = request.form.get('confidence', CONFIDENCE_THRESHOLD)
         
         if not image_file:
             return jsonify({"error": "Image is required"}), 400
         
-        # Görseli oku ve base64'e çevir
+        # Read the image
         image_bytes = image_file.read()
         image = Image.open(io.BytesIO(image_bytes))
         
-        # PNG RGBA modunu RGB'ye çevir (daha iyi uyumluluk)
+        # Convert transparent PNGs to RGB on a white background
         if image.mode in ('RGBA', 'LA', 'P'):
-            # Beyaz arka plan oluştur
+            # White background
             background = Image.new('RGB', image.size, (255, 255, 255))
-            # Alpha varsa kullan, yoksa direkt yapıştır
+            # Use the alpha channel when there is one
             if image.mode == 'P':
                 image = image.convert('RGBA')
             if 'A' in image.mode:
-                background.paste(image, mask=image.split()[-1])  # Alpha kanalını mask olarak kullan
+                background.paste(image, mask=image.split()[-1])  # alpha channel as mask
             else:
                 background.paste(image)
             image = background
         elif image.mode != 'RGB':
             image = image.convert('RGB')
         
-        # Görseli base64'e çevir
+        # Encode the image as base64
         img_buffer = io.BytesIO()
         image.save(img_buffer, format='PNG')
         img_str = base64.b64encode(img_buffer.getvalue()).decode()
         
-        # Gemma3 prompt'u hazırla - Tamamen Türkçe
-        prompt = """Bu görseldeki nesneleri Türkçe olarak analiz et ve listele.
+        # Prompt for the vision model
+        prompt = """List the objects in this image.
 
-Her nesne için:
-- Nesne adı (Türkçe, örn: araba, köpek, insan)
-- Konumu (Türkçe, örn: merkez, sol taraf, arka plan)
-- Detaylı açıklama (tamamen Türkçe cümleler)
-- Güven puanı (0-100 arası sayı)
+For each object give:
+- name (e.g. car, dog, person)
+- location in the image (e.g. centre, left side, background)
+- a short description in full sentences
+- confidence (a number from 0 to 100)
 
-ÖNEMLİ: Açıklamalar tamamen Türkçe olmalı. İngilizce kelime kullanma!
+JSON format:
+{"objects":[{"name":"car","location":"centre","description":"A silver SUV with its boot open","confidence":95}]}
 
-JSON formatı:
-{"nesneler":[{"ad":"araba","konum":"merkez","aciklama":"Gümüş renkli SUV, bagajı açık","guven":95}]}
-
-Sadece JSON döndür:"""
+Return only the JSON:"""
         
-        # Ollama API'ye istek gönder
+        # Send the request to the Ollama API
         payload = {
             "model": MODEL_NAME,
             "prompt": prompt,
@@ -88,43 +86,39 @@ Sadece JSON döndür:"""
         if response.status_code != 200:
             return jsonify({"error": f"Ollama API error: {response.text}"}), 500
         
-        # LLaVA yanıtını parse et
+        # Read the answer of the model
         result = response.json()
-        llava_response = result.get('response', '')
+        model_response = result.get('response', '')
         
-        # JSON yanıtını parse etmeye çalış
+        # Try to parse the JSON answer
         try:
-            # LLaVA yanıtından JSON kısmını çıkar
-            json_start = llava_response.find('{')
-            json_end = llava_response.rfind('}') + 1
+            # Cut the JSON part out of the answer
+            json_start = model_response.find('{')
+            json_end = model_response.rfind('}') + 1
             
             if json_start != -1 and json_end != 0:
-                json_str = llava_response[json_start:json_end]
-                # Debug için yazdır
-                print(f"JSON string: {json_str}")
+                json_str = model_response[json_start:json_end]
                 parsed_result = json.loads(json_str)
                 
-                # Türkçe key'leri İngilizce'ye çevir (API standardı için)
-                turkish_objects = parsed_result.get('nesneler', [])
                 objects = []
-                for obj in turkish_objects:
+                for obj in parsed_result.get('objects', []):
                     objects.append({
-                        'name': obj.get('ad', ''),
-                        'location': obj.get('konum', ''),
-                        'description': obj.get('aciklama', ''),
-                        'confidence': obj.get('guven', 0)
+                        'name': obj.get('name', ''),
+                        'location': obj.get('location', ''),
+                        'description': obj.get('description', ''),
+                        'confidence': obj.get('confidence', 0)
                     })
             else:
-                # JSON bulunamadıysa manuel parse et
-                objects = parse_llava_response(llava_response)
+                # No JSON found: read the answer line by line
+                objects = parse_text_response(model_response)
                 
         except json.JSONDecodeError as e:
             print(f"JSON parse error: {e}")
-            print(f"Response: {llava_response}")
-            # JSON parse hatası durumunda manuel parse et
-            objects = parse_llava_response(llava_response)
+            print(f"Response: {model_response}")
+            # Invalid JSON: read the answer line by line
+            objects = parse_text_response(model_response)
         
-        # Temiz çıktı formatı (içerik Türkçe)
+        # Clean output format
         return jsonify({
             "status": "success",
             "model": MODEL_NAME,
@@ -138,79 +132,11 @@ Sadece JSON döndür:"""
         traceback.print_exc()
         return jsonify({"error": str(e)}), 500
 
-def translate_object_to_turkish(obj):
-    """İngilizce nesne isimlerini Türkçe'ye çevir"""
-    english_to_turkish = {
-        # İnsanlar
-        "person": "kişi", "man": "erkek", "woman": "kadın", "child": "çocuk", "baby": "bebek",
-        "people": "insanlar", "boy": "erkek çocuk", "girl": "kız çocuk",
-        
-        # Hayvanlar
-        "dog": "köpek", "cat": "kedi", "bird": "kuş", "animal": "hayvan",
-        "horse": "at", "cow": "inek", "sheep": "koyun",
-        
-        # Araçlar
-        "car": "araba", "vehicle": "araç", "truck": "kamyon", "bus": "otobüs",
-        "motorcycle": "motosiklet", "bicycle": "bisiklet", "boat": "tekne",
-        "airplane": "uçak", "train": "tren",
-        
-        # Binalar
-        "building": "bina", "house": "ev", "building": "yapı", "tower": "kule",
-        "bridge": "köprü", "church": "kilise", "school": "okul",
-        
-        # Doğa
-        "tree": "ağaç", "mountain": "dağ", "river": "nehir", "lake": "göl",
-        "forest": "orman", "grass": "çim", "flower": "çiçek",
-        
-        # Eşyalar
-        "chair": "sandalye", "table": "masa", "book": "kitap", "phone": "telefon",
-        "computer": "bilgisayar", "bag": "çanta", "clothes": "giysi",
-        
-        # Diğer
-        "road": "yol", "street": "sokak", "sky": "gökyüzü", "cloud": "bulut",
-        "sun": "güneş", "moon": "ay", "star": "yıldız"
-    }
-    
-    # Nesne adını çevir
-    english_name = obj.get('name', '').lower()
-    turkish_name = english_to_turkish.get(english_name, english_name)
-    
-    # Açıklamayı da çevir (basit)
-    description = obj.get('description', '')
-    turkish_description = translate_description_to_turkish(description)
-    
-    return {
-        "name": turkish_name,
-        "location": obj.get('location', ''),
-        "description": turkish_description,
-        "confidence": obj.get('confidence', 0)
-    }
-
-def translate_description_to_turkish(description):
-    """Açıklamayı basit Türkçe'ye çevir"""
-    # Basit çeviriler
-    translations = {
-        "sitting": "oturuyor", "standing": "ayakta duruyor", "walking": "yürüyor",
-        "running": "koşuyor", "holding": "tutuyor", "wearing": "giyiyor",
-        "in front of": "önünde", "behind": "arkasında", "next to": "yanında",
-        "on the left": "sol tarafta", "on the right": "sağ tarafta",
-        "in the center": "ortada", "in the background": "arka planda",
-        "small": "küçük", "large": "büyük", "red": "kırmızı", "blue": "mavi",
-        "green": "yeşil", "yellow": "sarı", "white": "beyaz", "black": "siyah"
-    }
-    
-    # Basit çeviri
-    turkish_desc = description
-    for eng, tr in translations.items():
-        turkish_desc = turkish_desc.replace(eng, tr)
-    
-    return turkish_desc
-
-def parse_llava_response(response):
-    """LLaVA yanıtından nesne bilgilerini manuel olarak çıkar"""
+def parse_text_response(response):
+    """Read the objects from a plain text answer (fallback when the model returns no valid JSON)"""
     objects = []
     
-    # Basit parsing - satır satır oku
+    # Simple parser, line by line
     lines = response.split('\n')
     current_object = {}
     
@@ -221,15 +147,15 @@ def parse_llava_response(response):
             key = key.strip().lower()
             value = value.strip()
             
-            if 'nesne' in key or 'object' in key:
+            if 'object' in key or 'name' in key:
                 if current_object:
                     objects.append(current_object)
-                current_object = {'name': value, 'location': '', 'details': '', 'confidence': 85}
-            elif 'konum' in key or 'location' in key:
+                current_object = {'name': value, 'location': '', 'description': '', 'confidence': 85}
+            elif 'location' in key:
                 current_object['location'] = value
-            elif 'detay' in key or 'detail' in key:
-                current_object['details'] = value
-            elif 'güven' in key or 'confidence' in key:
+            elif 'descri' in key or 'detail' in key:
+                current_object['description'] = value
+            elif 'confidence' in key:
                 try:
                     current_object['confidence'] = int(value)
                 except:
@@ -243,18 +169,18 @@ def parse_llava_response(response):
 @app.route('/detect_image', methods=['POST'])
 def detect_objects_image():
     try:
-        # Form verilerini al
+        # Read the form data
         image_file = request.files.get('image')
         confidence = request.form.get('confidence', CONFIDENCE_THRESHOLD)
         
         if not image_file:
             return jsonify({"error": "Image is required"}), 400
         
-        # Görseli oku
+        # Read the image
         image_bytes = image_file.read()
         image = Image.open(io.BytesIO(image_bytes))
         
-        # Görseli response olarak döndür (annotated değil, orijinal)
+        # Return the original image (not annotated)
         img_io = io.BytesIO()
         image.save(img_io, 'PNG')
         img_io.seek(0)
@@ -267,7 +193,7 @@ def detect_objects_image():
 @app.route('/', methods=['GET'])
 def index():
     return jsonify({
-        "service": "LLaVA Object Detection Service",
+        "service": "Object Detection Service",
         "model": MODEL_NAME,
         "ollama_url": OLLAMA_BASE_URL,
         "confidence_threshold": CONFIDENCE_THRESHOLD,

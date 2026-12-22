@@ -12,9 +12,9 @@ export default class TemplateModule {
     render() {
         this.container.innerHTML = `
             <div class="module-header">
-                <h2 class="module-title">📄 Belge Oluşturma</h2>
+                <h2 class="module-title">📄 Document Generator</h2>
                 <p class="module-description">
-                    Resmi belgeler ve gerekçe yazıları oluşturun. AI destekli otomatik belge üretimi.
+                    Create official letters and justification documents as Word files.
                 </p>
             </div>
 
@@ -22,19 +22,19 @@ export default class TemplateModule {
                 <!-- Document Type Selection -->
                 <div class="template-type-section">
                     <div class="section-header">
-                        <h3 class="section-title">📋 Belge Tipi</h3>
+                        <h3 class="section-title">📋 Document Type</h3>
                     </div>
                     
                     <div class="type-buttons">
-                        <button class="type-btn active" data-type="belgenet" id="belgenetBtn">
+                        <button class="type-btn active" data-type="official_letter" id="letterBtn">
                             <div class="type-icon">📨</div>
-                            <div class="type-name">Belgenet</div>
-                            <div class="type-desc">Resmi yazışma belgesi</div>
+                            <div class="type-name">Official Letter</div>
+                            <div class="type-desc">Letter to other offices</div>
                         </button>
-                        <button class="type-btn" data-type="gerekce" id="gerekceBtn">
+                        <button class="type-btn" data-type="justification" id="justificationBtn">
                             <div class="type-icon">📝</div>
-                            <div class="type-name">Gerekçe</div>
-                            <div class="type-desc">İmzalı gerekçe yazısı</div>
+                            <div class="type-name">Justification</div>
+                            <div class="type-desc">Signed justification document</div>
                         </button>
                     </div>
                 </div>
@@ -42,42 +42,42 @@ export default class TemplateModule {
                 <!-- Form Section -->
                 <div class="template-form-section">
                     <div class="section-header">
-                        <h3 class="section-title">✍️ Belge Bilgileri</h3>
+                        <h3 class="section-title">✍️ Document Details</h3>
                     </div>
                     
                     <div class="form-group">
                         <label class="form-label">
-                            <span>📌 Konu</span>
+                            <span>📌 Subject</span>
                         </label>
                         <input 
                             type="text" 
-                            id="konu" 
+                            id="subject"
                             class="form-input"
-                            placeholder="Örn: Yazılım Lisansı Satın Alımı"
+                            placeholder="E.g. Purchase of software licences"
                         >
                     </div>
                     
                     <div class="form-group">
                         <label class="form-label">
-                            <span>📝 İçerik Konusu</span>
+                            <span>📝 Brief</span>
                         </label>
                         <textarea 
-                            id="icerikKonusu" 
+                            id="brief"
                             class="form-textarea"
-                            placeholder="Belgenin ana içeriğini kısaca açıklayın...
+                            placeholder="Describe the content of the document in a few sentences...
 
-Örnek: Kurumumuzda kullanılmak üzere Microsoft Office 365 lisanslarının yenilenmesi gerekmektedir. Toplam 50 kullanıcı için 1 yıllık lisans alınması planlanmaktadır."
+Example: The office software licences need to be renewed. We plan to buy licences for 50 users for one year."
                             rows="6"
                         ></textarea>
                     </div>
                     
-                    <!-- Imza Atacaklar Section (only for Gerekce) -->
-                    <div class="form-group" id="imzaSection" style="display: none;">
+                    <!-- Signatories (only for justification documents) -->
+                    <div class="form-group" id="signatorySection" style="display: none;">
                         <label class="form-label">
-                            <span>✍️ İmza Atacaklar</span>
+                            <span>✍️ Signatories</span>
                             <button class="btn btn-secondary btn-sm" id="addSignerBtn">
                                 <span>➕</span>
-                                <span>İmza Ekle</span>
+                                <span>Add Signatory</span>
                             </button>
                         </label>
                         <div id="signersList">
@@ -88,15 +88,15 @@ export default class TemplateModule {
                     <div class="form-actions">
                         <button class="btn btn-primary btn-lg" id="generateDocBtn">
                             <span>📄</span>
-                            <span>Belge Oluştur</span>
+                            <span>Create Document</span>
                         </button>
                         <button class="btn btn-secondary" id="clearFormBtn">
                             <span>🗑️</span>
-                            <span>Temizle</span>
+                            <span>Clear</span>
                         </button>
                         <button class="btn btn-secondary" id="sampleBtn">
                             <span>📋</span>
-                            <span>Örnek Yükle</span>
+                            <span>Load Sample</span>
                         </button>
                     </div>
                 </div>
@@ -104,10 +104,10 @@ export default class TemplateModule {
                 <!-- Results Section -->
                 <div class="template-results-section" id="resultsSection" style="display: none;">
                     <div class="section-header">
-                        <h3 class="section-title">✅ Oluşturulan Belge</h3>
+                        <h3 class="section-title">✅ Document</h3>
                         <button class="btn btn-secondary btn-sm" id="downloadDocBtn">
                             <span>💾</span>
-                            <span>DOCX İndir</span>
+                            <span>Download DOCX</span>
                         </button>
                     </div>
                     
@@ -303,33 +303,33 @@ export default class TemplateModule {
     }
     
     attachEvents() {
-        const belgenetBtn = document.getElementById('belgenetBtn');
-        const gerekceBtn = document.getElementById('gerekceBtn');
+        const letterBtn = document.getElementById('letterBtn');
+        const justificationBtn = document.getElementById('justificationBtn');
         const addSignerBtn = document.getElementById('addSignerBtn');
         const generateDocBtn = document.getElementById('generateDocBtn');
         const clearFormBtn = document.getElementById('clearFormBtn');
         const sampleBtn = document.getElementById('sampleBtn');
         
-        belgenetBtn.addEventListener('click', () => this.selectType('belgenet'));
-        gerekceBtn.addEventListener('click', () => this.selectType('gerekce'));
+        letterBtn.addEventListener('click', () => this.selectType('official_letter'));
+        justificationBtn.addEventListener('click', () => this.selectType('justification'));
         addSignerBtn.addEventListener('click', () => this.addSigner());
         generateDocBtn.addEventListener('click', () => this.generateDocument());
         clearFormBtn.addEventListener('click', () => this.clearForm());
         sampleBtn.addEventListener('click', () => this.loadSample());
         
-        this.selectedType = 'belgenet';
+        this.selectedType = 'official_letter';
     }
     
     selectType(type) {
         this.selectedType = type;
         
-        const belgenetBtn = document.getElementById('belgenetBtn');
-        const gerekceBtn = document.getElementById('gerekceBtn');
-        const imzaSection = document.getElementById('imzaSection');
+        const letterBtn = document.getElementById('letterBtn');
+        const justificationBtn = document.getElementById('justificationBtn');
+        const signatorySection = document.getElementById('signatorySection');
         
-        belgenetBtn.classList.toggle('active', type === 'belgenet');
-        gerekceBtn.classList.toggle('active', type === 'gerekce');
-        imzaSection.style.display = type === 'gerekce' ? 'block' : 'none';
+        letterBtn.classList.toggle('active', type === 'official_letter');
+        justificationBtn.classList.toggle('active', type === 'justification');
+        signatorySection.style.display = type === 'justification' ? 'block' : 'none';
     }
     
     addSigner() {
@@ -340,8 +340,8 @@ export default class TemplateModule {
         signerDiv.className = 'signer-item';
         signerDiv.dataset.signerId = signerId;
         signerDiv.innerHTML = `
-            <input type="text" class="signer-input signer-name" placeholder="İsim Soyisim">
-            <input type="text" class="signer-input signer-title" placeholder="Ünvan">
+            <input type="text" class="signer-input signer-name" placeholder="Full name">
+            <input type="text" class="signer-input signer-title" placeholder="Job title">
             <button class="remove-signer-btn" onclick="this.closest('.signer-item').remove()">
                 🗑️
             </button>
@@ -351,41 +351,38 @@ export default class TemplateModule {
     }
     
     async generateDocument() {
-        const konu = document.getElementById('konu').value.trim();
-        const icerikKonusu = document.getElementById('icerikKonusu').value.trim();
+        const subject = document.getElementById('subject').value.trim();
+        const brief = document.getElementById('brief').value.trim();
         const generateDocBtn = document.getElementById('generateDocBtn');
         
-        if (!konu || !icerikKonusu) {
-            alert('Lütfen konu ve içerik konusunu doldurun');
+        if (!subject || !brief) {
+            alert('Please fill in the subject and the brief');
             return;
         }
         
         const requestData = {
-            konu: konu,
-            icerik_konusu: icerikKonusu,
-            imza_atacaklar: []
-        };
+            subject: subject,
+            brief: brief,
+            format_type: this.selectedType,
+            signatories: []
+            };
         
-        if (this.selectedType === 'gerekce') {
+        if (this.selectedType === 'justification') {
             const signerItems = document.querySelectorAll('.signer-item');
-            requestData.imza_atacaklar = Array.from(signerItems).map(item => ({
-                isim: item.querySelector('.signer-name').value.trim(),
-                unvan: item.querySelector('.signer-title').value.trim()
-            })).filter(s => s.isim && s.unvan);
-        } else {
-            requestData.format_type = 'belgenet';
+            requestData.signatories = Array.from(signerItems).map(item => ({
+                name: item.querySelector('.signer-name').value.trim(),
+                title: item.querySelector('.signer-title').value.trim()
+            })).filter(s => s.name && s.title);
         }
         
         try {
             generateDocBtn.disabled = true;
             generateDocBtn.innerHTML = `
                 <div class="spinner" style="width: 20px; height: 20px; border-width: 2px; margin: 0;"></div>
-                <span>Belge oluşturuluyor...</span>
+                <span>Creating the document...</span>
             `;
             
-            const endpoint = this.selectedType === 'belgenet' 
-                ? `${this.apiBaseUrl}/generate-document`
-                : `${this.apiBaseUrl}/generate-gerekce`;
+            const endpoint = `${this.apiBaseUrl}/generate-document`;
             
             const response = await fetch(endpoint, {
                 method: 'POST',
@@ -404,12 +401,12 @@ export default class TemplateModule {
             
         } catch (error) {
             console.error('Document generation error:', error);
-            alert('Belge oluşturulurken bir hata oluştu: ' + error.message);
+            alert('The document could not be created: ' + error.message);
         } finally {
             generateDocBtn.disabled = false;
             generateDocBtn.innerHTML = `
                 <span>📄</span>
-                <span>Belge Oluştur</span>
+                <span>Create Document</span>
             `;
         }
     }
@@ -431,13 +428,13 @@ export default class TemplateModule {
     
     downloadDocument() {
         if (!this.currentDocData || !this.currentDocData.file_path) {
-            alert('İndirilecek belge bulunamadı');
+            alert('There is no document to download');
             return;
         }
         
-        // File path is like: /app/outputs/Belge_xyz.docx
+        // The path looks like /app/outputs/name_1a2b3c4d.docx
         const fileName = this.currentDocData.file_path.split('/').pop();
-        const downloadUrl = `http://localhost:8007/outputs/${fileName}`;
+        const downloadUrl = `${this.apiBaseUrl}/outputs/${fileName}`;
         
         const a = document.createElement('a');
         a.href = downloadUrl;
@@ -448,27 +445,27 @@ export default class TemplateModule {
     }
     
     clearForm() {
-        document.getElementById('konu').value = '';
-        document.getElementById('icerikKonusu').value = '';
+        document.getElementById('subject').value = '';
+        document.getElementById('brief').value = '';
         document.getElementById('signersList').innerHTML = '';
         document.getElementById('resultsSection').style.display = 'none';
     }
     
     loadSample() {
-        if (this.selectedType === 'belgenet') {
-            document.getElementById('konu').value = 'Yazılım Lisansı Satın Alımı';
-            document.getElementById('icerikKonusu').value = 'Kurumumuzda kullanılmak üzere Microsoft Office 365 lisanslarının yenilenmesi gerekmektedir. Toplam 50 kullanıcı için 1 yıllık lisans alınması planlanmaktadır. Satın alma işleminin Ekim ayı sonuna kadar tamamlanması önem arz etmektedir.';
+        if (this.selectedType === 'official_letter') {
+            document.getElementById('subject').value = 'Purchase of software licences';
+            document.getElementById('brief').value = 'The office software licences need to be renewed. We plan to buy licences for 50 users for one year. The purchase should be completed by the end of October.';
         } else {
-            document.getElementById('konu').value = 'Yapay Zeka Sunucusu Satın Alımı';
-            document.getElementById('icerikKonusu').value = 'Kurumumuzun yapay zeka çalışmaları için yüksek performanslı sunucu sistemine ihtiyaç bulunmaktadır. NVIDIA A100 GPU içeren sunucu sisteminin temin edilmesi gerekmektedir.';
+            document.getElementById('subject').value = 'Purchase of an AI server';
+            document.getElementById('brief').value = 'We need a server with a data centre GPU to run language models inside our own network.';
             
             // Add sample signer
             const signersList = document.getElementById('signersList');
             signersList.innerHTML = '';
             this.addSigner();
             setTimeout(() => {
-                document.querySelector('.signer-name').value = 'Ahmet Yılmaz';
-                document.querySelector('.signer-title').value = 'Bilgi İşlem Müdürü';
+                document.querySelector('.signer-name').value = 'Jane Smith';
+                document.querySelector('.signer-title').value = 'IT Manager';
             }, 100);
         }
     }

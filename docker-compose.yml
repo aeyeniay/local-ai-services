@@ -1,6 +1,8 @@
 
 services:
-  # Görsel üretim servisi (SDXL-Turbo)
+  # The services use the host network so that they can reach Ollama on the same machine.
+
+  # Image generation (SDXL-Turbo, needs an NVIDIA GPU)
   imggen:
     build: ./services/image/imggen
     ports:
@@ -20,8 +22,7 @@ services:
               count: 1
               capabilities: [gpu]
 
-  # Görselden soru-cevap servisi (Qwen2.5VL-32B)
-  # NOT: Ollama host'ta çalıştığı için host network kullan
+  # Questions about an image (port 8002)
   vqa:
     build: ./services/image/vqa
     network_mode: "host"
@@ -32,8 +33,7 @@ services:
       - ./data/uploads/images:/app/uploads
       - ./data/uploads/sessions:/app/sessions
 
-  # Nesne tespiti servisi (Gemma3-27B)
-  # NOT: Gemma3 Ollama üzerinden çalışır, GPU'ya gerek yok
+  # Object detection (port 8003)
   detect:
     build: ./services/image/detect
     network_mode: "host"
@@ -45,7 +45,7 @@ services:
       - ./data/uploads/images:/app/uploads
       - ./data/outputs/images:/app/outputs
 
-  # PII Maskeleme servisi
+  # Personal data masking (port 8000)
   pii-masking:
     build: ./services/text/pii-masking
     network_mode: "host"
@@ -56,7 +56,7 @@ services:
       - ./data/uploads/text:/app/uploads
       - ./data/outputs/text:/app/outputs
 
-  # Quiz üretici servisi
+  # Quiz generator
   quiz-generator:
     build: ./services/text/quiz-generator
     network_mode: "host"
@@ -69,20 +69,20 @@ services:
       - ./data/outputs/text:/app/outputs
       - ./data/quiz_sessions:/app/quiz_sessions
 
-  # Şablona göre yeniden yazma servisi
+  # Document generator
   template-rewrite:
     build: ./services/text/template-rewrite
     network_mode: "host"
     environment:
       - OLLAMA_BASE_URL=${OLLAMA_BASE_URL:-http://127.0.0.1:11434}
       - MODEL_NAME=${GEMMA_MODEL:-gemma3:27b}
-      - PORT=8005
+      - PORT=8007
     volumes:
       - ./data/uploads/text:/app/uploads
       - ./data/outputs/text:/app/outputs
       - ./services/text/template-rewrite/templates:/app/templates
 
-  # Bilgi kartları servisi
+  # Info cards
   info-cards:
     build: ./services/text/info-cards
     network_mode: "host"
@@ -94,7 +94,7 @@ services:
       - ./data/uploads/text:/app/uploads
       - ./data/outputs/text:/app/outputs
 
-  # Tablo işlemleri - Grafik üretici servisi
+  # Charts from a table
   chart-generator:
     build: ./services/table/chart-generator
     network_mode: "host"
@@ -106,7 +106,7 @@ services:
       - ./data/uploads/table:/app/uploads
       - ./data/outputs/table:/app/outputs
 
-  # Tablo işlemleri - Tablo analiz servisi
+  # Table analysis
   table-analyzer:
     build: ./services/table/table-analyzer
     network_mode: "host"
@@ -118,6 +118,3 @@ services:
       - ./data/uploads/table:/app/uploads
       - ./data/outputs/table:/app/outputs
 
-networks:
-  default:
-    name: ai-hub-network

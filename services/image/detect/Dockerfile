@@ -2,20 +2,16 @@ FROM python:3.11-slim
 
 WORKDIR /app
 
-# Gerekli sistem paketlerini yükle
-RUN apt-get update && apt-get install -y \
-    && rm -rf /var/lib/apt/lists/*
-
-# Python paketlerini kopyala ve yükle
+# Install the Python packages
 COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
 
-# Uygulama kodunu kopyala
+# Copy the application
 COPY app.py .
 
-# Dizinleri oluştur
+# Create the folders
 RUN mkdir -p /app/uploads /app/outputs
 
-EXPOSE 8000
+EXPOSE 8003
 
 CMD ["python", "app.py"]

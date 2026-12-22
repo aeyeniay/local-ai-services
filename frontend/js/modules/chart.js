@@ -13,9 +13,9 @@ export default class ChartModule {
     render() {
         this.container.innerHTML = `
             <div class="module-header">
-                <h2 class="module-title">📈 Tablodan Grafik Üretimi</h2>
+                <h2 class="module-title">📈 Charts from a Table</h2>
                 <p class="module-description">
-                    CSV/Excel verilerinizden yapay zeka ile otomatik grafik oluşturun.
+                    Create charts from your CSV data automatically.
                 </p>
             </div>
 
@@ -23,30 +23,30 @@ export default class ChartModule {
                 <!-- Input Section -->
                 <div class="chart-input-section">
                     <div class="section-header">
-                        <h3 class="section-title">📊 Veri Girişi</h3>
+                        <h3 class="section-title">📊 Data</h3>
                     </div>
                     
                     <!-- File Upload -->
                     <div class="upload-area" id="uploadArea">
                         <div class="upload-icon">📁</div>
                         <div class="upload-text">
-                            <div class="upload-title">CSV dosyasını sürükleyip bırakın</div>
-                            <div class="upload-subtitle">veya tıklayarak dosya seçin</div>
+                            <div class="upload-title">Drag and drop a CSV file</div>
+                            <div class="upload-subtitle">or click to choose one</div>
                         </div>
                         <input type="file" id="fileInput" accept=".csv" style="display: none;">
                     </div>
                     
                     <div class="file-info" id="fileInfo" style="display: none;">
                         <div class="info-item">
-                            <span class="info-label">📄 Dosya:</span>
+                            <span class="info-label">📄 File:</span>
                             <span class="info-value" id="fileName">-</span>
                         </div>
                         <div class="info-item">
-                            <span class="info-label">📏 Satır Sayısı:</span>
+                            <span class="info-label">📏 Rows:</span>
                             <span class="info-value" id="rowCount">-</span>
                         </div>
                         <div class="info-item">
-                            <span class="info-label">📊 Sütun Sayısı:</span>
+                            <span class="info-label">📊 Columns:</span>
                             <span class="info-value" id="columnCount">-</span>
                         </div>
                     </div>
@@ -54,7 +54,7 @@ export default class ChartModule {
                     <!-- Data Preview -->
                     <div class="data-preview" id="dataPreview" style="display: none;">
                         <div class="preview-header">
-                            <h4 class="preview-title">📋 Veri Önizleme</h4>
+                            <h4 class="preview-title">📋 Preview</h4>
                         </div>
                         <div class="preview-table-wrapper">
                             <table class="preview-table" id="previewTable"></table>
@@ -65,15 +65,15 @@ export default class ChartModule {
                     <div class="chart-actions">
                         <button class="btn btn-primary btn-lg" id="generateBtn" disabled>
                             <span>📈</span>
-                            <span>Grafik Oluştur</span>
+                            <span>Create Charts</span>
                         </button>
                         <button class="btn btn-secondary" id="clearBtn">
                             <span>🗑️</span>
-                            <span>Temizle</span>
+                            <span>Clear</span>
                         </button>
                         <button class="btn btn-secondary" id="sampleBtn">
                             <span>📋</span>
-                            <span>Örnek CSV Yükle</span>
+                            <span>Load Sample CSV</span>
                         </button>
                     </div>
                 </div>
@@ -81,8 +81,8 @@ export default class ChartModule {
                 <!-- Results Section -->
                 <div class="chart-results-section" id="resultsSection" style="display: none;">
                     <div class="section-header">
-                        <h3 class="section-title">📊 Oluşturulan Grafikler</h3>
-                        <span class="results-badge" id="chartCount">0 grafik</span>
+                        <h3 class="section-title">📊 Charts</h3>
+                        <span class="results-badge" id="chartCount">0 charts</span>
                     </div>
                     
                     <div class="charts-grid" id="chartsGrid">
@@ -327,7 +327,7 @@ export default class ChartModule {
         // Update file info
         document.getElementById('fileInfo').style.display = 'block';
         document.getElementById('fileName').textContent = file.name;
-        document.getElementById('rowCount').textContent = this.csvData.length;
+        document.getElementById('rowCount').textContent = this.csvData.length - 1; // without the header
         document.getElementById('columnCount').textContent = this.csvData[0].length;
         
         // Show preview
@@ -404,7 +404,7 @@ export default class ChartModule {
         const generateBtn = document.getElementById('generateBtn');
         
         if (!this.csvData) {
-            alert('Lütfen önce bir CSV dosyası yükleyin');
+            alert('Please upload a CSV file first');
             return;
         }
         
@@ -412,10 +412,10 @@ export default class ChartModule {
             generateBtn.disabled = true;
             generateBtn.innerHTML = `
                 <div class="spinner" style="width: 20px; height: 20px; border-width: 2px; margin: 0;"></div>
-                <span>Grafikler oluşturuluyor...</span>
+                <span>Creating charts...</span>
             `;
             
-            // CSV verisini Dict listesine çevir (header + rows)
+            // Turn the CSV data into a list of objects (header + rows)
             const headers = this.csvData[0];
             const rows = this.csvData.slice(1);
             const tableData = rows.map(row => {
@@ -445,12 +445,12 @@ export default class ChartModule {
             
         } catch (error) {
             console.error('Chart generation error:', error);
-            alert('Grafikler oluşturulurken bir hata oluştu: ' + error.message);
+            alert('The charts could not be created: ' + error.message);
         } finally {
             generateBtn.disabled = false;
             generateBtn.innerHTML = `
                 <span>📈</span>
-                <span>Grafik Oluştur</span>
+                <span>Create Charts</span>
             `;
         }
     }
@@ -463,13 +463,13 @@ export default class ChartModule {
         resultsSection.style.display = 'flex';
         
         const charts = data.charts || [];
-        chartCount.textContent = `${charts.length} grafik`;
+        chartCount.textContent = `${charts.length} charts`;
         
         chartsGrid.innerHTML = charts.map(chart => `
             <div class="chart-card">
                 <img 
                     src="http://localhost:8009${chart.file_path}" 
-                    alt="${chart.title}"
+                    alt="${this.escapeHtml(chart.title).replace(/"/g, '&quot;')}"
                     class="chart-image"
                     onclick="window.open('http://localhost:8009${chart.file_path}', '_blank')"
                 >
@@ -491,16 +491,16 @@ export default class ChartModule {
     }
     
     loadSample() {
-        const sampleCSV = `Ay,Satis,Masraf,Kar
-Ocak,45000,32000,13000
-Subat,52000,35000,17000
-Mart,48000,33000,15000
-Nisan,55000,36000,19000
-Mayis,61000,38000,23000
-Haziran,58000,37000,21000`;
+        const sampleCSV = `Month,Sales,Costs,Profit
+January,45000,32000,13000
+February,52000,35000,17000
+March,48000,33000,15000
+April,55000,36000,19000
+May,61000,38000,23000
+June,58000,37000,21000`;
         
         const blob = new Blob([sampleCSV], { type: 'text/csv' });
-        const file = new File([blob], 'ornek_veri.csv', { type: 'text/csv' });
+        const file = new File([blob], 'sample_data.csv', { type: 'text/csv' });
         this.handleFile(file);
     }
     

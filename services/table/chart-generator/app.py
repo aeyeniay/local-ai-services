@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """
-Chart Generator Servisi
-Tablolardan otomatik grafik üretimi (JSON, CSV, Excel desteği)
+Chart Generator Service
+Creates charts from tables (JSON, CSV, Excel)
 """
 
 import os
@@ -23,10 +23,10 @@ import time
 import io
 import base64
 
-# FastAPI uygulaması
+# FastAPI app
 app = FastAPI(
     title="Chart Generator Service",
-    description="Tablolardan otomatik grafik üretimi",
+    description="Creates charts from tables",
     version="1.0.0"
 )
 
@@ -43,12 +43,12 @@ app.add_middleware(
 os.makedirs("/app/outputs", exist_ok=True)
 app.mount("/outputs", StaticFiles(directory="/app/outputs"), name="outputs")
 
-# Ortam değişkenleri
+# Environment variables
 OLLAMA_BASE_URL = os.getenv("OLLAMA_BASE_URL", "http://127.0.0.1:11434")
 MODEL_NAME = os.getenv("MODEL_NAME", "gemma3:27b")
 PORT = int(os.getenv("PORT", 8009))
 
-# Pydantic modelleri
+# Pydantic models
 class ChartRequest(BaseModel):
     table_data: List[Dict[str, Any]]
     max_charts: int = 5
@@ -76,105 +76,103 @@ class ChartResponse(BaseModel):
     charts: List[Chart]
     metadata: Dict[str, Any]
 
-# Ollama çağrı fonksiyonu
+# Ollama call
 def call_ollama_for_analysis(table_data: List[Dict], max_charts: int) -> List[ChartConfig]:
-    """Ollama LLM'den tablo analizi ve grafik önerileri al"""
+    """Ask the language model to analyse the table and suggest charts"""
     try:
-        # DataFrame'e çevir ve analiz et
+        # Load into a DataFrame
         df = pd.DataFrame(table_data)
         
-        # String'leri mümkünse sayısal'a çevir
+        # Turn text into numbers where possible
         for col in df.columns:
             try:
-                # Eğer kolon sayısal'a çevrilebiliyorsa, çevir
                 df[col] = pd.to_numeric(df[col])
             except (ValueError, TypeError):
-                # Çevrilemezse, olduğu gibi bırak
                 pass
         
-        # Null değerleri olan satırları filtrele
+        # Leave out rows with empty values
         initial_rows = len(df)
         df_clean = df.dropna()
         dropped_rows = initial_rows - len(df_clean)
         
         if dropped_rows > 0:
-            print(f"ℹ️ {dropped_rows} satır null değer içerdiği için filtrelendi")
+            print(f"ℹ️ {dropped_rows} rows with empty values were left out")
         
-        # Temizlenmiş veriyi kullan
+        # Continue with the clean data
         df = df_clean
         
-        # Kolon tiplerini belirle
+        # Column types
         numeric_cols = df.select_dtypes(include=['number']).columns.tolist()
         categorical_cols = df.select_dtypes(include=['object']).columns.tolist()
         
-        # Kategorik kolonlarda unique değer sayısı az olanları bul (gerçek kategorik)
+        # Text columns with few different values count as categories
         true_categorical = []
         for col in categorical_cols:
             unique_count = df[col].nunique()
-            if unique_count <= 20:  # 20'den az unique değer varsa kategorik
-                true_categorical.append(f"{col} ({unique_count} kategori)")
+            if unique_count <= 20:
+                true_categorical.append(f"{col} ({unique_count} categories)")
         
-        # Sayısal kolonlar için istatistikler ve korelasyon
+        # Statistics for the numeric columns
         numeric_stats = []
         for col in numeric_cols:
             min_val = df[col].min()
             max_val = df[col].max()
             mean_val = df[col].mean()
-            numeric_stats.append(f"{col} (ort:{mean_val:.1f}, min:{min_val:.1f}, max:{max_val:.1f})")
+            numeric_stats.append(f"{col} (mean:{mean_val:.1f}, min:{min_val:.1f}, max:{max_val:.1f})")
         
-        # Korelasyon analizi (en yüksek korelasyonları bul)
+        # Find the strongest correlations
         correlations = []
         if len(numeric_cols) >= 2:
             corr_matrix = df[numeric_cols].corr()
             for i in range(len(numeric_cols)):
                 for j in range(i+1, len(numeric_cols)):
                     corr_val = abs(corr_matrix.iloc[i, j])
-                    if corr_val > 0.3:  # %30'dan fazla korelasyon
+                    if corr_val > 0.3:
                         correlations.append(f"{numeric_cols[i]}-{numeric_cols[j]} (r={corr_val:.2f})")
         
-        # Dinamik grafik sayısı belirleme
+        # How many charts to ask for
         suggested_chart_count = min(
             max_charts,
             len(true_categorical) + len(numeric_cols) + len(correlations),
-            10  # Maksimum 10 grafik
+            10  # at most 10 charts
         )
-        suggested_chart_count = max(suggested_chart_count, 3)  # En az 3 grafik
+        suggested_chart_count = max(suggested_chart_count, 3)  # at least 3 charts
         
-        # Sadece ilk 3 satırı örnek olarak göster
+        # Only the first 3 rows go into the prompt as an example
         sample_str = json.dumps(table_data[:3], ensure_ascii=False, indent=2)
         
-        corr_info = f"\n- Yüksek Korelasyonlar: {', '.join(correlations)}" if correlations else ""
+        corr_info = f"\n- Strong correlations: {', '.join(correlations)}" if correlations else ""
         
         prompt = f"""
-        Bu tabloyu analiz et ve {suggested_chart_count} farklı grafik türü öner.
-        
-        VERİ BİLGİLERİ ({len(df)} satır, null değerler temizlendi):
-        - Sayısal: {', '.join(numeric_stats) if numeric_stats else 'Yok'}
-        - Kategorik: {', '.join(true_categorical) if true_categorical else 'Yok'}{corr_info}
-        
-        Örnek: {sample_str}
-        
-        GRAFİK ÖNERİLERİ:
-        1. Her kategorik kolon için bar/pie chart (kategori dağılımı)
-        2. Sayısal kolonların dağılımı için histogram
-        3. Korelasyonu yüksek sayısal kolonlar için scatter plot
-        4. Kategorik-sayısal kombinasyonlar için grouped bar chart
-        
-        KURALLAR:
-        - Bar/Pie: X=kategorik, Y=sayısal (count veya sum)
-        - Scatter/Line: X=sayısal, Y=sayısal
-        - Histogram: Tek sayısal kolon
-        - ID/metin kolonlarını kullanma
-        
-        JSON döndür:
+        Analyse this table and suggest {suggested_chart_count} different charts.
+
+        DATA ({len(df)} rows, rows with empty values removed):
+        - Numeric: {', '.join(numeric_stats) if numeric_stats else 'none'}
+        - Categorical: {', '.join(true_categorical) if true_categorical else 'none'}{corr_info}
+
+        Example: {sample_str}
+
+        SUGGESTIONS:
+        1. Bar/pie chart for each categorical column (distribution)
+        2. Histogram for the distribution of numeric columns
+        3. Scatter plot for numeric columns with a strong correlation
+        4. Grouped bar chart for categorical and numeric combinations
+
+        RULES:
+        - Bar/Pie: X=categorical, Y=numeric (count or sum)
+        - Scatter/Line: X=numeric, Y=numeric
+        - Histogram: a single numeric column
+        - Do not use ID or free text columns
+
+        Return JSON:
         {{
             "charts": [
                 {{
                     "type": "bar",
-                    "title": "Türkçe Başlık",
-                    "x_axis": "kolon_adı",
-                    "y_axis": "kolon_adı",
-                    "description": "Grafik açıklaması"
+                    "title": "Chart title",
+                    "x_axis": "column_name",
+                    "y_axis": "column_name",
+                    "description": "What the chart shows"
                 }}
             ]
         }}
@@ -198,7 +196,7 @@ def call_ollama_for_analysis(table_data: List[Dict], max_charts: int) -> List[Ch
         result = response.json()
         llm_response = result.get("response", "")
         
-        # JSON parse et
+        # Parse the JSON
         if "```json" in llm_response:
             json_start = llm_response.find("```json") + 7
             json_end = llm_response.find("```", json_start)
@@ -209,31 +207,31 @@ def call_ollama_for_analysis(table_data: List[Dict], max_charts: int) -> List[Ch
         data = json.loads(json_str)
         charts_data = data.get("charts", [])
         
-        # Mevcut sütunları al
+        # Columns of the table
         available_columns = list(table_data[0].keys()) if table_data else []
         
-        # Sütun adı eşleştirme fonksiyonu (case-insensitive + fuzzy)
+        # The model may misspell a column name: match it exactly, then without case, then partly
         def find_matching_column(suggested_col: str, available_cols: List[str]) -> str:
-            # Tam eşleşme
+            # Exact match
             if suggested_col in available_cols:
                 return suggested_col
             
-            # Case-insensitive eşleşme
+            # Match without case
             for col in available_cols:
                 if col.lower() == suggested_col.lower():
                     return col
             
-            # Kısmi eşleşme
+            # Partial match
             for col in available_cols:
                 if suggested_col.lower() in col.lower() or col.lower() in suggested_col.lower():
                     return col
             
             return None
         
-        # DataFrame ve kolon tipleri
+        # DataFrame and column types
         df = pd.DataFrame(table_data)
         
-        # String'leri mümkünse sayısal'a çevir
+        # Turn text into numbers where possible
         for col in df.columns:
             try:
                 df[col] = pd.to_numeric(df[col])
@@ -243,60 +241,60 @@ def call_ollama_for_analysis(table_data: List[Dict], max_charts: int) -> List[Ch
         numeric_cols = df.select_dtypes(include=['number']).columns.tolist()
         categorical_cols = df.select_dtypes(include=['object']).columns.tolist()
         
-        # ChartConfig objelerine dönüştür ve validate et
+        # Check every suggestion before it becomes a ChartConfig
         chart_configs = []
         for chart_data in charts_data[:max_charts]:
             x_axis = chart_data.get("x_axis") or ""
             y_axis = chart_data.get("y_axis") or ""
             chart_type = chart_data.get("type") or "bar"
             
-            # None değerleri kontrol et
+            # Skip incomplete suggestions
             if not x_axis or not y_axis or not chart_type:
-                print(f"⚠️ Eksik veri: x={x_axis}, y={y_axis}, type={chart_type}")
+                print(f"⚠️ Incomplete suggestion: x={x_axis}, y={y_axis}, type={chart_type}")
                 continue
             
-            # Sütun adlarını eşleştir
+            # Match the column names
             matched_x = find_matching_column(str(x_axis), available_columns)
             matched_y = find_matching_column(str(y_axis), available_columns)
             
             if not matched_x or not matched_y:
-                print(f"⚠️ Geçersiz sütunlar - x: {x_axis}→{matched_x}, y: {y_axis}→{matched_y}")
-                print(f"   Mevcut: {available_columns}")
+                print(f"⚠️ Unknown columns - x: {x_axis}→{matched_x}, y: {y_axis}→{matched_y}")
+                print(f"   Available: {available_columns}")
                 continue
             
-            # Grafik türüne göre kolon tiplerini validate et
+            # Check the column types for this kind of chart
             is_valid = True
             if chart_type in ["bar", "pie"]:
-                # Bar/Pie: X kategorik, Y sayısal
+                # Bar/Pie: X categorical, Y numeric
                 if matched_x not in categorical_cols:
-                    print(f"⚠️ {chart_type}: X ekseni ({matched_x}) kategorik değil, atlanıyor")
+                    print(f"⚠️ {chart_type}: X axis ({matched_x}) is not categorical, skipped")
                     is_valid = False
                 if matched_y not in numeric_cols:
-                    print(f"⚠️ {chart_type}: Y ekseni ({matched_y}) sayısal değil, atlanıyor")
+                    print(f"⚠️ {chart_type}: Y axis ({matched_y}) is not numeric, skipped")
                     is_valid = False
             elif chart_type in ["scatter", "line"]:
-                # Scatter/Line: Her ikisi de sayısal
+                # Scatter/Line: both numeric
                 if matched_x not in numeric_cols:
-                    print(f"⚠️ {chart_type}: X ekseni ({matched_x}) sayısal değil, atlanıyor")
+                    print(f"⚠️ {chart_type}: X axis ({matched_x}) is not numeric, skipped")
                     is_valid = False
                 if matched_y not in numeric_cols:
-                    print(f"⚠️ {chart_type}: Y ekseni ({matched_y}) sayısal değil, atlanıyor")
+                    print(f"⚠️ {chart_type}: Y axis ({matched_y}) is not numeric, skipped")
                     is_valid = False
             elif chart_type == "histogram":
-                # Histogram: Sadece Y ekseni kullanılır ve sayısal olmalı
+                # Histogram: only the Y axis is used and it must be numeric
                 if matched_y not in numeric_cols:
-                    print(f"⚠️ histogram: Y ekseni ({matched_y}) sayısal değil, atlanıyor")
+                    print(f"⚠️ histogram: Y axis ({matched_y}) is not numeric, skipped")
                     is_valid = False
             
             if not is_valid:
                 continue
             
             if matched_x != x_axis or matched_y != y_axis:
-                print(f"✅ Sütun eşleştirildi: {x_axis}→{matched_x}, {y_axis}→{matched_y}")
+                print(f"✅ Column matched: {x_axis}→{matched_x}, {y_axis}→{matched_y}")
             
             config = ChartConfig(
                 type=chart_type,
-                title=chart_data.get("title", "Grafik"),
+                title=chart_data.get("title", "Chart"),
                 x_axis=matched_x,
                 y_axis=matched_y,
                 description=chart_data.get("description", "")
@@ -304,25 +302,25 @@ def call_ollama_for_analysis(table_data: List[Dict], max_charts: int) -> List[Ch
             chart_configs.append(config)
         
         if not chart_configs:
-            print("⚠️ Hiç geçerli grafik bulunamadı, fallback kullanılıyor")
-            # Fallback: Basit grafikler oluştur
+            print("⚠️ No valid chart suggested, using simple charts")
+            # Fallback: simple charts
             return create_fallback_charts(table_data, max_charts)
         
         return chart_configs
         
     except Exception as e:
-        print(f"❌ LLM analiz hatası: {e}")
-        # Fallback: Basit grafikler oluştur
+        print(f"❌ LLM analysis error: {e}")
+        # Fallback: simple charts
         return create_fallback_charts(table_data, max_charts)
 
 def create_fallback_charts(table_data: List[Dict], max_charts: int) -> List[ChartConfig]:
-    """LLM başarısız olursa basit grafikler oluştur"""
+    """Simple charts for when the language model fails"""
     if not table_data:
         return []
     
     df = pd.DataFrame(table_data)
     
-    # String'leri mümkünse sayısal'a çevir
+    # Turn text into numbers where possible
     for col in df.columns:
         try:
             df[col] = pd.to_numeric(df[col])
@@ -334,64 +332,64 @@ def create_fallback_charts(table_data: List[Dict], max_charts: int) -> List[Char
     
     charts = []
     
-    # Bar chart (kategorik + sayısal)
+    # Bar chart (categorical + numeric)
     if categorical_cols and numeric_cols:
         charts.append(ChartConfig(
             type="bar",
-            title=f"{categorical_cols[0]} - {numeric_cols[0]} Grafiği",
+            title=f"{numeric_cols[0]} by {categorical_cols[0]}",
             x_axis=categorical_cols[0],
             y_axis=numeric_cols[0],
-            description="Kategorik karşılaştırma grafiği"
+            description="Comparison by category"
         ))
     
-    # Scatter chart (iki sayısal kolon)
+    # Scatter chart (two numeric columns)
     if len(numeric_cols) >= 2:
         charts.append(ChartConfig(
             type="scatter",
             title=f"{numeric_cols[0]} vs {numeric_cols[1]}",
             x_axis=numeric_cols[0],
             y_axis=numeric_cols[1],
-            description="Sayısal korelasyon grafiği"
+            description="Relation between two numeric columns"
         ))
     
-    # Histogram (tek sayısal kolon)
+    # Histogram (one numeric column)
     if numeric_cols:
         charts.append(ChartConfig(
             type="histogram",
-            title=f"{numeric_cols[0]} Dağılımı",
+            title=f"Distribution of {numeric_cols[0]}",
             x_axis=numeric_cols[0],
             y_axis=numeric_cols[0],
-            description="Sayısal değer dağılımı"
+            description="Distribution of the values"
         ))
     
     return charts[:max_charts]
 
 def generate_chart(chart_config: ChartConfig, table_data: List[Dict], output_format: str) -> Chart:
-    """Grafik oluştur ve kaydet"""
+    """Create a chart and save it"""
     try:
         df = pd.DataFrame(table_data)
         
-        # String'leri mümkünse sayısal'a çevir
+        # Turn text into numbers where possible
         for col in df.columns:
             try:
                 df[col] = pd.to_numeric(df[col])
             except (ValueError, TypeError):
                 pass
         
-        # Grafik oluştur
+        # Create the chart
         if chart_config.type == "bar":
-            # Karşılaştırma grafikleri için çoklu seri kontrolü
-            if "karşılaştırma" in chart_config.title.lower() or "comparison" in chart_config.title.lower():
-                # Birden fazla sayısal sütun varsa çoklu seri oluştur
+            # Comparison charts can hold several series
+            if "comparison" in chart_config.title.lower():
+                # With several numeric columns, draw one series per column
                 numeric_cols = df.select_dtypes(include=['number']).columns.tolist()
                 if len(numeric_cols) > 1 and chart_config.x_axis in df.columns:
-                    # Melt ile veriyi uzun formata çevir
+                    # Long format for plotly
                     df_melted = df.melt(id_vars=[chart_config.x_axis], 
                                       value_vars=numeric_cols, 
-                                      var_name='Kategori', 
-                                      value_name='Değer')
-                    fig = px.bar(df_melted, x=chart_config.x_axis, y='Değer', 
-                               color='Kategori', title=chart_config.title,
+                                      var_name='Category',
+                                      value_name='Value')
+                    fig = px.bar(df_melted, x=chart_config.x_axis, y='Value',
+                               color='Category', title=chart_config.title,
                                barmode='group')
                 else:
                     fig = px.bar(df, x=chart_config.x_axis, y=chart_config.y_axis, title=chart_config.title)
@@ -399,16 +397,16 @@ def generate_chart(chart_config: ChartConfig, table_data: List[Dict], output_for
                 fig = px.bar(df, x=chart_config.x_axis, y=chart_config.y_axis, title=chart_config.title)
                 
         elif chart_config.type == "line":
-            # Trend grafikleri için çoklu seri kontrolü
-            if "trend" in chart_config.title.lower() or "karşılaştırma" in chart_config.title.lower():
+            # Trend charts can hold several series
+            if "trend" in chart_config.title.lower() or "comparison" in chart_config.title.lower():
                 numeric_cols = df.select_dtypes(include=['number']).columns.tolist()
                 if len(numeric_cols) > 1 and chart_config.x_axis in df.columns:
                     df_melted = df.melt(id_vars=[chart_config.x_axis], 
                                       value_vars=numeric_cols, 
-                                      var_name='Kategori', 
-                                      value_name='Değer')
-                    fig = px.line(df_melted, x=chart_config.x_axis, y='Değer', 
-                                color='Kategori', title=chart_config.title)
+                                      var_name='Category',
+                                      value_name='Value')
+                    fig = px.line(df_melted, x=chart_config.x_axis, y='Value',
+                                color='Category', title=chart_config.title)
                 else:
                     fig = px.line(df, x=chart_config.x_axis, y=chart_config.y_axis, title=chart_config.title)
             else:
@@ -419,21 +417,21 @@ def generate_chart(chart_config: ChartConfig, table_data: List[Dict], output_for
         elif chart_config.type == "scatter":
             fig = px.scatter(df, x=chart_config.x_axis, y=chart_config.y_axis, title=chart_config.title)
         elif chart_config.type == "heatmap":
-            # Heatmap için pivot table oluştur
+            # Pivot table for the heatmap
             pivot_df = df.pivot_table(values=chart_config.y_axis, index=chart_config.x_axis, aggfunc='mean')
             fig = px.imshow(pivot_df, title=chart_config.title)
         elif chart_config.type == "histogram":
             fig = px.histogram(df, x=chart_config.y_axis, title=chart_config.title)
         else:
-            # Varsayılan bar chart
+            # Default: bar chart
             fig = px.bar(df, x=chart_config.x_axis, y=chart_config.y_axis, title=chart_config.title)
         
-        # Dosya adı oluştur
+        # File name
         chart_id = uuid.uuid4().hex[:8]
         filename = f"chart_{chart_id}.{output_format}"
         filepath = f"/app/outputs/{filename}"
         
-        # Grafiği kaydet
+        # Save the chart
         if output_format == "html":
             fig.write_html(filepath)
         elif output_format == "png":
@@ -441,18 +439,18 @@ def generate_chart(chart_config: ChartConfig, table_data: List[Dict], output_for
         elif output_format == "svg":
             fig.write_image(filepath, format="svg", width=800, height=600)
         else:
-            # JSON formatında kaydet
+            # Save as JSON
             with open(filepath, 'w', encoding='utf-8') as f:
                 json.dump(fig.to_dict(), f, ensure_ascii=False, indent=2)
         
-        # Dosya boyutunu al
+        # File size
         file_size = os.path.getsize(filepath) if os.path.exists(filepath) else 0
         
-        # Frontend için path: /outputs/filename.png
+        # Path for the front end: /outputs/filename.png
         web_path = f"/outputs/{filename}"
         
         return Chart(
-            id=len(table_data),  # Basit ID
+            id=len(table_data),  # replaced by the caller
             type=chart_config.type,
             title=chart_config.title,
             x_axis=chart_config.x_axis,
@@ -463,29 +461,29 @@ def generate_chart(chart_config: ChartConfig, table_data: List[Dict], output_for
         )
         
     except Exception as e:
-        print(f"❌ Grafik oluşturma hatası: {e}")
-        raise HTTPException(status_code=500, detail=f"Grafik oluşturma hatası: {str(e)}")
+        print(f"❌ Chart error: {e}")
+        raise HTTPException(status_code=500, detail=f"Chart error: {str(e)}")
 
 def parse_csv_file(file_content: bytes) -> List[Dict]:
-    """CSV dosyasını parse et"""
+    """Parse a CSV file"""
     try:
         df = pd.read_csv(io.StringIO(file_content.decode('utf-8')))
         return df.to_dict('records')
     except Exception as e:
-        raise HTTPException(status_code=400, detail=f"CSV parse hatası: {str(e)}")
+        raise HTTPException(status_code=400, detail=f"CSV parse error: {str(e)}")
 
 def parse_excel_file(file_content: bytes, sheet_name: str = None) -> List[Dict]:
-    """Excel dosyasını parse et"""
+    """Parse an Excel file"""
     try:
-        df = pd.read_excel(io.BytesIO(file_content), sheet_name=sheet_name)
+        df = pd.read_excel(io.BytesIO(file_content), sheet_name=sheet_name or 0)  # first sheet by default
         return df.to_dict('records')
     except Exception as e:
-        raise HTTPException(status_code=400, detail=f"Excel parse hatası: {str(e)}")
+        raise HTTPException(status_code=400, detail=f"Excel parse error: {str(e)}")
 
 # API Endpoints
 @app.get("/health")
 async def health_check():
-    """Sağlık kontrolü"""
+    """Health check"""
     try:
         response = requests.get(f"{OLLAMA_BASE_URL}/api/tags", timeout=5)
         ollama_status = "healthy" if response.status_code == 200 else "unhealthy"
@@ -501,19 +499,19 @@ async def health_check():
 
 @app.post("/generate-charts", response_model=ChartResponse)
 async def generate_charts(request: ChartRequest):
-    """JSON tablosundan grafik üret"""
+    """Create charts from a JSON table"""
     try:
         if not request.table_data:
-            raise HTTPException(status_code=400, detail="Tablo verisi boş olamaz")
+            raise HTTPException(status_code=400, detail="The table is empty")
         
-        print(f"📊 Grafik üretiliyor: {request.max_charts} adet")
+        print(f"📊 Creating up to {request.max_charts} charts")
         
         start_time = time.time()
         
-        # LLM ile analiz
+        # Analysis by the language model
         chart_configs = call_ollama_for_analysis(request.table_data, request.max_charts)
         
-        # Grafikleri oluştur
+        # Create the charts
         charts = []
         for i, config in enumerate(chart_configs, 1):
             chart = generate_chart(config, request.table_data, request.output_format)
@@ -537,7 +535,7 @@ async def generate_charts(request: ChartRequest):
     except HTTPException:
         raise
     except Exception as e:
-        print(f"❌ Grafik üretim hatası: {e}")
+        print(f"❌ Chart generation error: {e}")
         raise HTTPException(status_code=500, detail=str(e))
 
 @app.post("/upload-csv-and-generate", response_model=ChartResponse)
@@ -546,15 +544,15 @@ async def upload_csv_and_generate(
     max_charts: int = Form(5),
     output_format: str = Form("png")
 ):
-    """CSV dosyası yükle ve grafik üret"""
+    """Upload a CSV file and create charts"""
     try:
         if not file.filename.endswith('.csv'):
-            raise HTTPException(status_code=400, detail="Sadece CSV dosyaları desteklenir")
+            raise HTTPException(status_code=400, detail="Only CSV files are supported")
         
         file_content = await file.read()
         table_data = parse_csv_file(file_content)
         
-        # JSON endpoint'ini çağır
+        # Continue with the JSON endpoint
         request = ChartRequest(
             table_data=table_data,
             max_charts=max_charts,
@@ -566,7 +564,7 @@ async def upload_csv_and_generate(
     except HTTPException:
         raise
     except Exception as e:
-        print(f"❌ CSV upload hatası: {e}")
+        print(f"❌ CSV upload error: {e}")
         raise HTTPException(status_code=500, detail=str(e))
 
 @app.post("/upload-excel-and-generate", response_model=ChartResponse)
@@ -576,15 +574,15 @@ async def upload_excel_and_generate(
     max_charts: int = Form(5),
     output_format: str = Form("png")
 ):
-    """Excel dosyası yükle ve grafik üret"""
+    """Upload an Excel file and create charts"""
     try:
         if not file.filename.endswith(('.xlsx', '.xls')):
-            raise HTTPException(status_code=400, detail="Sadece Excel dosyaları desteklenir")
+            raise HTTPException(status_code=400, detail="Only Excel files are supported")
         
         file_content = await file.read()
         table_data = parse_excel_file(file_content, sheet_name)
         
-        # JSON endpoint'ini çağır
+        # Continue with the JSON endpoint
         request = ChartRequest(
             table_data=table_data,
             max_charts=max_charts,
@@ -596,12 +594,12 @@ async def upload_excel_and_generate(
     except HTTPException:
         raise
     except Exception as e:
-        print(f"❌ Excel upload hatası: {e}")
+        print(f"❌ Excel upload error: {e}")
         raise HTTPException(status_code=500, detail=str(e))
 
 @app.get("/")
 async def root():
-    """Ana sayfa"""
+    """Service information"""
     return {
         "service": "Chart Generator Service",
         "version": "1.0.0",

@@ -5,16 +5,16 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
 
 WORKDIR /app
 
-# Python paketlerini kopyala ve yükle
+# Install the Python packages
 COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
 
-# Uygulama kodunu kopyala
+# Copy the application
 COPY app.py .
 
-# Upload dizinini oluştur
+# Create the upload folder
 RUN mkdir -p /app/uploads
 
-EXPOSE 8000
+EXPOSE 8002
 
 CMD ["python", "app.py"]

@@ -12,9 +12,9 @@ export default class InfoCardsModule {
     render() {
         this.container.innerHTML = `
             <div class="module-header">
-                <h2 class="module-title">🃏 Bilgi Kartları</h2>
+                <h2 class="module-title">🃏 Info Cards</h2>
                 <p class="module-description">
-                    Metinlerden özet bilgi kartları oluşturun. Sunum ve eğitim materyalleri için ideal.
+                    Turn a text into short cards for presentations and learning.
                 </p>
             </div>
 
@@ -22,23 +22,23 @@ export default class InfoCardsModule {
                 <!-- Input Section -->
                 <div class="infocards-input-section">
                     <div class="section-header">
-                        <h3 class="section-title">📝 Kaynak Metin</h3>
+                        <h3 class="section-title">📝 Source Text</h3>
                     </div>
                     
                     <textarea 
                         id="sourceText" 
                         class="infocards-textarea"
-                        placeholder="Bilgi kartları oluşturulacak metni buraya girin...
+                        placeholder="Enter the text for the cards...
 
-Örnek:
-Yapay zeka teknolojisi son yıllarda büyük gelişme gösterdi. Sağlık sektöründe hastalık teşhisi, finans sektöründe fraud tespiti, otomotiv sektöründe otonom araçlar gibi birçok alanda kullanılmaktadır. Makine öğrenimi ve derin öğrenme algoritmaları sayesinde sistemler sürekli kendini geliştirmektedir."
+Example:
+Artificial intelligence has developed quickly in recent years. It helps doctors to detect illnesses, banks to find fraud and carmakers to build self-driving vehicles. Machine learning lets these systems improve with new data."
                         rows="12"
                     ></textarea>
                     
                     <div class="infocards-settings">
                         <div class="setting-group">
                             <label class="setting-label">
-                                <span>🎴 Kart Sayısı</span>
+                                <span>🎴 Number of Cards</span>
                                 <span id="cardCountValue" class="setting-value">5</span>
                             </label>
                             <input 
@@ -55,15 +55,15 @@ Yapay zeka teknolojisi son yıllarda büyük gelişme gösterdi. Sağlık sektö
                     <div class="infocards-actions">
                         <button class="btn btn-primary btn-lg" id="generateBtn">
                             <span>✨</span>
-                            <span>Kartları Oluştur</span>
+                            <span>Create Cards</span>
                         </button>
                         <button class="btn btn-secondary" id="clearBtn">
                             <span>🗑️</span>
-                            <span>Temizle</span>
+                            <span>Clear</span>
                         </button>
                         <button class="btn btn-secondary" id="sampleBtn">
                             <span>📋</span>
-                            <span>Örnek Metin</span>
+                            <span>Sample Text</span>
                         </button>
                     </div>
                 </div>
@@ -71,11 +71,11 @@ Yapay zeka teknolojisi son yıllarda büyük gelişme gösterdi. Sağlık sektö
                 <!-- Results Section -->
                 <div class="infocards-results-section" id="resultsSection" style="display: none;">
                     <div class="section-header">
-                        <h3 class="section-title">🎴 Oluşturulan Kartlar</h3>
+                        <h3 class="section-title">🎴 Cards</h3>
                         <div class="results-actions">
                             <button class="btn btn-secondary btn-sm" id="exportBtn">
                                 <span>💾</span>
-                                <span>JSON İndir</span>
+                                <span>Download JSON</span>
                             </button>
                         </div>
                     </div>
@@ -301,7 +301,7 @@ Yapay zeka teknolojisi son yıllarda büyük gelişme gösterdi. Sağlık sektö
         const text = sourceText.value.trim();
         
         if (!text) {
-            alert('Lütfen kaynak metni girin');
+            alert('Please enter a source text');
             return;
         }
         
@@ -309,7 +309,7 @@ Yapay zeka teknolojisi son yıllarda büyük gelişme gösterdi. Sağlık sektö
             generateBtn.disabled = true;
             generateBtn.innerHTML = `
                 <div class="spinner" style="width: 20px; height: 20px; border-width: 2px; margin: 0;"></div>
-                <span>Kartlar oluşturuluyor...</span>
+                <span>Creating cards...</span>
             `;
             
             const response = await fetch(this.apiUrl, {
@@ -332,12 +332,12 @@ Yapay zeka teknolojisi son yıllarda büyük gelişme gösterdi. Sağlık sektö
             
         } catch (error) {
             console.error('Card generation error:', error);
-            alert('Kartlar oluşturulurken bir hata oluştu: ' + error.message);
+            alert('The cards could not be created: ' + error.message);
         } finally {
             generateBtn.disabled = false;
             generateBtn.innerHTML = `
                 <span>✨</span>
-                <span>Kartları Oluştur</span>
+                <span>Create Cards</span>
             `;
         }
     }
@@ -358,13 +358,13 @@ Yapay zeka teknolojisi son yıllarda büyük gelişme gösterdi. Sağlık sektö
                         <div class="card-number">${index + 1}</div>
                         <span class="card-icon">${icons[index % icons.length]}</span>
                         <div class="card-title">${this.escapeHtml(card.title)}</div>
-                        <div style="font-size: 0.65rem; margin-top: 0.75rem; opacity: 0.7;">👆 Cevabı görmek için tıkla</div>
+                        <div style="font-size: 0.65rem; margin-top: 0.75rem; opacity: 0.7;">👆 Click to see the answer</div>
                     </div>
                     <div class="card-back">
                         <div class="card-number">${index + 1}</div>
                         <span class="card-icon">💡</span>
                         <div class="card-content">${this.escapeHtml(card.content)}</div>
-                        <div style="font-size: 0.65rem; margin-top: 0.5rem; opacity: 0.7;">👆 Geri dön</div>
+                        <div style="font-size: 0.65rem; margin-top: 0.5rem; opacity: 0.7;">👆 Back</div>
                     </div>
                 </div>
             </div>
@@ -393,17 +393,17 @@ Yapay zeka teknolojisi son yıllarda büyük gelişme gösterdi. Sağlık sektö
     }
     
     loadSample() {
-        const sample = `Yapay zeka teknolojisi son yıllarda büyük gelişme gösterdi ve birçok sektörde devrim yarattı.
+        const sample = `Artificial intelligence has developed quickly in recent years and changed many sectors.
 
-Sağlık Sektörü: Yapay zeka, hastalık teşhisinde doktorlara yardımcı oluyor. Görüntü analizi sayesinde kanser tespiti ve erken tanı konusunda önemli başarılar elde edildi.
+Health: it helps doctors to detect illnesses. Image analysis supports the early diagnosis of cancer.
 
-Finans Sektörü: Fraud tespiti, risk analizi ve otomatik ticaret sistemlerinde yapay zeka kullanılıyor. Bankalar müşteri hizmetlerinde chatbot'lar kullanarak 7/24 destek sunuyor.
+Finance: it is used for fraud detection, risk analysis and automated trading. Banks answer customers around the clock with chatbots.
 
-Otomotiv Sektörü: Otonom araçlar yapay zeka teknolojisi sayesinde gelişiyor. Tesla ve Google gibi şirketler sürücüsüz araç teknolojisinde öncü konumda.
+Automotive: self-driving vehicles depend on it to recognise the road, other cars and pedestrians.
 
-Eğitim Sektörü: Kişiselleştirilmiş öğrenme platformları öğrencilerin bireysel ihtiyaçlarına göre içerik sunuyor.
+Education: learning platforms adapt their content to the needs of each student.
 
-Perakende Sektörü: Öneri sistemleri müşterilere kişiselleştirilmiş ürün önerileri sunarak satışları artırıyor.`;
+Retail: recommendation systems suggest products that match the interests of a customer.`;
         
         document.getElementById('sourceText').value = sample;
     }

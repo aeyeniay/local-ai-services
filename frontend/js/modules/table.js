@@ -15,30 +15,30 @@ export default class TableModule {
     render() {
         this.container.innerHTML = `
             <div class="module-header">
-                <h2 class="module-title">📋 Tablo Analizi</h2>
+                <h2 class="module-title">📋 Table Analysis</h2>
                 <p class="module-description">
-                    CSV/Excel tablolarınızı yükleyin ve yapay zeka ile interaktif sohbet edin. Sorularınızı sorun, içgörüler elde edin.
+                    Upload a CSV table and ask questions about it.
                 </p>
             </div>
 
             <!-- Upload Section -->
             <div class="upload-section" id="uploadSection">
                 <div class="upload-icon">📊</div>
-                <h3 class="upload-title">Tablo Dosyası Yükle</h3>
+                <h3 class="upload-title">Upload a Table</h3>
                 <p class="upload-subtitle">
-                    CSV/Excel dosyasını buraya sürükleyin veya tıklayarak seçin
+                    Drag a CSV file here or click to choose one
                     <br>
-                    <small>Desteklenen formatlar: CSV, XLS, XLSX</small>
+                    <small>Supported format: CSV</small>
                 </p>
-                <input type="file" id="fileInput" class="file-input" accept=".csv,.xls,.xlsx">
+                <input type="file" id="fileInput" class="file-input" accept=".csv">
                 <div style="display: flex; gap: 0.75rem; justify-content: center; margin-top: 1rem;">
                     <button class="btn btn-primary" id="selectFileBtn">
                         <span>📁</span>
-                        <span>Dosya Seç</span>
+                        <span>Choose File</span>
                     </button>
                     <button class="btn btn-secondary" id="sampleBtn">
                         <span>📋</span>
-                        <span>Örnek CSV Yükle</span>
+                        <span>Load Sample CSV</span>
                     </button>
                 </div>
             </div>
@@ -49,19 +49,19 @@ export default class TableModule {
                 <div class="vqa-image-preview">
                     <div class="table-preview-card">
                         <div class="table-preview-header">
-                            <h4>📊 Tablo Önizleme</h4>
+                            <h4>📊 Preview</h4>
                         </div>
                         <div class="table-preview-stats">
                             <div class="stat-item">
-                                <span class="stat-label">📄 Dosya:</span>
+                                <span class="stat-label">📄 File:</span>
                                 <span class="stat-value" id="fileName">-</span>
                             </div>
                             <div class="stat-item">
-                                <span class="stat-label">📏 Satır:</span>
+                                <span class="stat-label">📏 Rows:</span>
                                 <span class="stat-value" id="rowCount">-</span>
                             </div>
                             <div class="stat-item">
-                                <span class="stat-label">📊 Sütun:</span>
+                                <span class="stat-label">📊 Columns:</span>
                                 <span class="stat-value" id="columnCount">-</span>
                             </div>
                         </div>
@@ -70,11 +70,11 @@ export default class TableModule {
                     <div class="vqa-session-info">
                         <span class="vqa-session-badge">
                             <span>🔗</span>
-                            <span id="sessionInfo">Oturum aktif</span>
+                            <span id="sessionInfo">Session active</span>
                         </span>
                         <button class="btn btn-secondary btn-sm" id="newTableBtn">
                             <span>🔄</span>
-                            <span>Yeni Tablo</span>
+                            <span>New Table</span>
                         </button>
                     </div>
                 </div>
@@ -85,26 +85,26 @@ export default class TableModule {
                         <div class="vqa-welcome-message">
                             <div class="vqa-assistant-avatar">🤖</div>
                             <div class="vqa-message-content">
-                                <strong>Yapay Zeka Asistan</strong>
-                                <p>Merhaba! Tablonuz hakkında sorularınızı sorabilirsiniz. Size yardımcı olmaktan mutluluk duyarım!</p>
+                                <strong>Assistant</strong>
+                                <p>Hello! What would you like to know about your table?</p>
                             </div>
                         </div>
                     </div>
 
                     <!-- Quick Questions -->
                     <div class="vqa-quick-questions" id="quickQuestions">
-                        <div class="vqa-quick-title">💡 Hızlı Sorular:</div>
-                        <button class="vqa-quick-btn" data-question="Bu tablodaki toplam değer nedir?">
-                            Bu tablodaki toplam değer nedir?
+                        <div class="vqa-quick-title">💡 Quick questions:</div>
+                        <button class="vqa-quick-btn" data-question="What is the total in this table?">
+                            What is the total in this table?
                         </button>
-                        <button class="vqa-quick-btn" data-question="En yüksek ve en düşük değerler nelerdir?">
-                            En yüksek ve en düşük değerler nelerdir?
+                        <button class="vqa-quick-btn" data-question="What are the highest and lowest values?">
+                            What are the highest and lowest values?
                         </button>
-                        <button class="vqa-quick-btn" data-question="Bu verilerden ne gibi çıkarımlar yapılabilir?">
-                            Bu verilerden ne gibi çıkarımlar yapılabilir?
+                        <button class="vqa-quick-btn" data-question="What can we learn from this data?">
+                            What can we learn from this data?
                         </button>
-                        <button class="vqa-quick-btn" data-question="Bu tablodaki trendler nelerdir?">
-                            Bu tablodaki trendler nelerdir?
+                        <button class="vqa-quick-btn" data-question="Which trends does this table show?">
+                            Which trends does this table show?
                         </button>
                     </div>
 
@@ -113,12 +113,12 @@ export default class TableModule {
                         <textarea 
                             id="questionInput" 
                             class="vqa-input" 
-                            placeholder="Sorunuzu buraya yazın..."
+                            placeholder="Type your question..."
                             rows="2"
                         ></textarea>
                         <button class="btn btn-primary" id="askBtn">
                             <span>📤</span>
-                            <span>Gönder</span>
+                            <span>Send</span>
                         </button>
                     </div>
                 </div>
@@ -230,7 +230,7 @@ export default class TableModule {
                 flex: 1;
             }
             
-            .vqa-message-content strong {
+            .vqa-message-content > strong {
                 display: block;
                 margin-bottom: 0.5rem;
                 color: var(--text-primary);
@@ -456,7 +456,7 @@ export default class TableModule {
             uploadSection.classList.remove('dragover');
             
             const file = e.dataTransfer.files[0];
-            if (file && (file.name.endsWith('.csv') || file.name.endsWith('.xlsx') || file.name.endsWith('.xls'))) {
+            if (file && file.name.endsWith('.csv')) {
                 this.handleFile(file);
             }
         });
@@ -500,8 +500,8 @@ export default class TableModule {
             uploadSection.innerHTML = `
                 <div class="loading">
                     <div class="spinner"></div>
-                    <p>Tablo yükleniyor ve işleniyor...</p>
-                    <small style="color: var(--text-secondary);">Bu işlem birkaç saniye sürebilir</small>
+                    <p>Uploading and processing the table...</p>
+                    <small style="color: var(--text-secondary);">This can take a few seconds</small>
                 </div>
             `;
             
@@ -509,7 +509,7 @@ export default class TableModule {
             const text = await file.text();
             this.csvData = this.parseCSV(text);
             
-            // CSV verisini Dict listesine çevir
+            // Turn the CSV data into a list of objects
             const headers = this.csvData[0];
             const rows = this.csvData.slice(1);
             const tableData = rows.map(row => {
@@ -520,7 +520,7 @@ export default class TableModule {
                 return obj;
             });
             
-            // Session oluştur
+            // Create the session
             await this.createSession(tableData);
             
             // Show chat interface
@@ -530,11 +530,11 @@ export default class TableModule {
             console.error('File processing error:', error);
             uploadSection.innerHTML = `
                 <div class="error-message">
-                    <strong>⚠️ Yükleme Hatası</strong>
+                    <strong>⚠️ Upload Error</strong>
                     <p>${error.message}</p>
                     <button class="btn btn-primary" onclick="location.reload()">
                         <span>🔄</span>
-                        <span>Tekrar Dene</span>
+                        <span>Try Again</span>
                     </button>
                 </div>
             `;
@@ -542,10 +542,30 @@ export default class TableModule {
     }
     
     parseCSV(text) {
-        const lines = text.trim().split('\n');
-        return lines.map(line => {
-            return line.split(',').map(cell => cell.trim());
-        });
+        return text.trim().split(/\r?\n/).map(line => this.parseCSVLine(line));
+    }
+
+    parseCSVLine(line) {
+        // Commas inside quotes belong to the cell; "" is an escaped quote
+        const cells = [];
+        let cell = '';
+        let insideQuotes = false;
+        for (let i = 0; i < line.length; i++) {
+            const char = line[i];
+            if (char === '"' && insideQuotes && line[i + 1] === '"') {
+                cell += '"';
+                i++;
+            } else if (char === '"') {
+                insideQuotes = !insideQuotes;
+            } else if (char === ',' && !insideQuotes) {
+                cells.push(cell.trim());
+                cell = '';
+            } else {
+                cell += char;
+            }
+        }
+        cells.push(cell.trim());
+        return cells;
     }
     
     showChatInterface(file) {
@@ -625,12 +645,12 @@ export default class TableModule {
         const question = questionInput.value.trim();
         
         if (!question) {
-            alert('Lütfen bir soru yazın');
+            alert('Please type a question');
             return;
         }
         
         if (!this.sessionId) {
-            alert('Oturum bulunamadı. Lütfen tabloyu tekrar yükleyin.');
+            alert('Session not found. Please upload the table again.');
             return;
         }
         
@@ -676,7 +696,7 @@ export default class TableModule {
         } catch (error) {
             console.error('Question error:', error);
             this.removeLoadingMessage(loadingId);
-            this.addAssistantMessage('Üzgünüm, bir hata oluştu. Lütfen tekrar deneyin.');
+            this.addAssistantMessage('Sorry, something went wrong. Please try again.');
         }
     }
     
@@ -687,7 +707,7 @@ export default class TableModule {
         messageEl.innerHTML = `
             <div class="vqa-user-avatar">👤</div>
             <div class="vqa-message-content">
-                <strong>Siz</strong>
+                <strong>You</strong>
                 <p>${this.escapeHtml(message)}</p>
             </div>
         `;
@@ -702,7 +722,7 @@ export default class TableModule {
         messageEl.innerHTML = `
             <div class="vqa-assistant-avatar">🤖</div>
             <div class="vqa-message-content">
-                <strong>Yapay Zeka Asistan</strong>
+                <strong>Assistant</strong>
                 <div class="vqa-formatted-text">${this.formatMessage(message)}</div>
             </div>
         `;
@@ -719,7 +739,7 @@ export default class TableModule {
             <div class="vqa-assistant-avatar">🤖</div>
             <div class="vqa-message-content">
                 <div class="spinner" style="width: 20px; height: 20px; border-width: 2px; margin-right: 0.5rem;"></div>
-                <span>Cevap hazırlanıyor...</span>
+                <span>Preparing the answer...</span>
             </div>
         `;
         chatMessages.appendChild(messageEl);
@@ -748,15 +768,15 @@ export default class TableModule {
     }
     
     loadSample() {
-        const sampleCSV = `Urun,Ocak,Subat,Mart,Nisan,Mayis
+        const sampleCSV = `Product,January,February,March,April,May
 Laptop,45,52,48,55,61
 Mouse,120,115,130,125,140
-Klavye,85,90,88,95,102
+Keyboard,85,90,88,95,102
 Monitor,35,38,42,40,45
-Kulaklik,65,70,68,75,80`;
+Headset,65,70,68,75,80`;
         
         const blob = new Blob([sampleCSV], { type: 'text/csv' });
-        const file = new File([blob], 'ornek_satis.csv', { type: 'text/csv' });
+        const file = new File([blob], 'sample_sales.csv', { type: 'text/csv' });
         this.handleFile(file);
     }
     

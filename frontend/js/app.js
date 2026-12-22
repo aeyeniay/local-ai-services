@@ -1,4 +1,4 @@
-// AI Hub Main Application
+// Loads the module that belongs to the selected menu item
 
 class AIHub {
     constructor() {
@@ -34,7 +34,7 @@ class AIHub {
             this.moduleContainer.innerHTML = `
                 <div class="loading">
                     <div class="spinner"></div>
-                    <p>Modül yükleniyor...</p>
+                    <p>Loading module...</p>
                 </div>
             `;
             
@@ -69,7 +69,7 @@ class AIHub {
                     module = await import('./modules/table.js');
                     break;
                 default:
-                    throw new Error(`Bilinmeyen modül: ${moduleName}`);
+                    throw new Error(`Unknown module: ${moduleName}`);
             }
             
             // Initialize module
@@ -80,8 +80,8 @@ class AIHub {
             console.error('Module load error:', error);
             this.moduleContainer.innerHTML = `
                 <div class="error-message">
-                    <strong>⚠️ Modül Yükleme Hatası</strong>
-                    <p>Modül yüklenirken bir hata oluştu: ${moduleName}</p>
+                    <strong>⚠️ The module could not be loaded</strong>
+                    <p>An error occurred while loading: ${moduleName}</p>
                     <p style="font-size: 0.875rem; margin-top: 0.5rem;">
                         ${error.message}
                     </p>

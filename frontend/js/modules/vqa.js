@@ -17,26 +17,26 @@ export default class VQAModule {
     render() {
         this.container.innerHTML = `
             <div class="module-header">
-                <h2 class="module-title">💬 Görsel Soru-Cevap</h2>
+                <h2 class="module-title">💬 Ask About an Image</h2>
                 <p class="module-description">
-                    Görseller hakkında Türkçe sorular sorun ve akıllı cevaplar alın.
-                    Qwen2.5VL:32b modeli ile interaktif görsel analizi.
+                    Ask questions about an image and get answers.
+                    Uses the Qwen2.5VL:32b model.
                 </p>
             </div>
 
             <!-- Upload Section -->
             <div class="upload-section" id="uploadSection">
                 <div class="upload-icon">🖼️</div>
-                <h3 class="upload-title">Görsel Yükle</h3>
+                <h3 class="upload-title">Upload an Image</h3>
                 <p class="upload-subtitle">
-                    Görselinizi yükleyin ve sorularınızı sorun
+                    Upload an image and ask your questions
                     <br>
-                    <small>Desteklenen formatlar: JPG, PNG, WEBP</small>
+                    <small>Supported formats: JPG, PNG, WEBP</small>
                 </p>
                 <input type="file" id="fileInput" class="file-input" accept="image/*">
                 <button class="btn btn-primary" id="selectFileBtn">
                     <span>📁</span>
-                    <span>Görsel Seç</span>
+                    <span>Choose Image</span>
                 </button>
             </div>
 
@@ -48,11 +48,11 @@ export default class VQAModule {
                     <div class="vqa-session-info">
                         <span class="vqa-session-badge">
                             <span>🔗</span>
-                            <span id="sessionInfo">Oturum aktif</span>
+                            <span id="sessionInfo">Session active</span>
                         </span>
                         <button class="btn btn-secondary btn-sm" id="newImageBtn">
                             <span>🔄</span>
-                            <span>Yeni Görsel</span>
+                            <span>New Image</span>
                         </button>
                     </div>
                 </div>
@@ -63,26 +63,26 @@ export default class VQAModule {
                         <div class="vqa-welcome-message">
                             <div class="vqa-assistant-avatar">🤖</div>
                             <div class="vqa-message-content">
-                                <strong>Yapay Zeka Asistan</strong>
-                                <p>Merhaba! Görseliniz hakkında sorularınızı sorabilirsiniz. Size yardımcı olmaktan mutluluk duyarım!</p>
+                                <strong>Assistant</strong>
+                                <p>Hello! What would you like to know about your image?</p>
                             </div>
                         </div>
                     </div>
 
                     <!-- Quick Questions -->
                     <div class="vqa-quick-questions" id="quickQuestions">
-                        <div class="vqa-quick-title">💡 Hızlı Sorular:</div>
-                        <button class="vqa-quick-btn" data-question="Bu görselde neler görüyorsun?">
-                            Bu görselde neler görüyorsun?
+                        <div class="vqa-quick-title">💡 Quick questions:</div>
+                        <button class="vqa-quick-btn" data-question="What do you see in this image?">
+                            What do you see in this image?
                         </button>
-                        <button class="vqa-quick-btn" data-question="Bu görseli detaylı olarak açıklar mısın?">
-                            Bu görseli detaylı olarak açıklar mısın?
+                        <button class="vqa-quick-btn" data-question="Can you describe this image in detail?">
+                            Can you describe this image in detail?
                         </button>
-                        <button class="vqa-quick-btn" data-question="Bu görseldeki ana konular nelerdir?">
-                            Bu görseldeki ana konular nelerdir?
+                        <button class="vqa-quick-btn" data-question="What are the main subjects of this image?">
+                            What are the main subjects of this image?
                         </button>
-                        <button class="vqa-quick-btn" data-question="Bu görseldeki renkler ve atmosfer nasıl?">
-                            Bu görseldeki renkler ve atmosfer nasıl?
+                        <button class="vqa-quick-btn" data-question="How are the colours and the mood of this image?">
+                            How are the colours and the mood of this image?
                         </button>
                     </div>
 
@@ -91,12 +91,12 @@ export default class VQAModule {
                         <textarea 
                             id="questionInput" 
                             class="vqa-input" 
-                            placeholder="Sorunuzu buraya yazın..."
+                            placeholder="Type your question..."
                             rows="2"
                         ></textarea>
                         <button class="btn btn-primary" id="askBtn">
                             <span>📤</span>
-                            <span>Gönder</span>
+                            <span>Send</span>
                         </button>
                     </div>
                 </div>
@@ -206,7 +206,7 @@ export default class VQAModule {
                 flex: 1;
             }
             
-            .vqa-message-content strong {
+            .vqa-message-content > strong {
                 display: block;
                 margin-bottom: 0.5rem;
                 color: var(--text-primary);
@@ -415,8 +415,8 @@ export default class VQAModule {
             uploadSection.innerHTML = `
                 <div class="loading">
                     <div class="spinner"></div>
-                    <p>Görsel yükleniyor ve işleniyor...</p>
-                    <small style="color: var(--text-secondary);">Bu işlem birkaç saniye sürebilir</small>
+                    <p>Uploading and processing the image...</p>
+                    <small style="color: var(--text-secondary);">This can take a few seconds</small>
                 </div>
             `;
             
@@ -447,11 +447,11 @@ export default class VQAModule {
             console.error('Upload error:', error);
             uploadSection.innerHTML = `
                 <div class="error-message">
-                    <strong>⚠️ Yükleme Hatası</strong>
+                    <strong>⚠️ Upload Error</strong>
                     <p>${error.message}</p>
                     <button class="btn btn-primary" onclick="location.reload()">
                         <span>🔄</span>
-                        <span>Tekrar Dene</span>
+                        <span>Try Again</span>
                     </button>
                 </div>
             `;
@@ -483,12 +483,12 @@ export default class VQAModule {
         const question = questionInput.value.trim();
         
         if (!question) {
-            alert('Lütfen bir soru yazın');
+            alert('Please type a question');
             return;
         }
         
         if (!this.sessionId) {
-            alert('Oturum bulunamadı. Lütfen görseli tekrar yükleyin.');
+            alert('Session not found. Please upload the image again.');
             return;
         }
         
@@ -532,7 +532,7 @@ export default class VQAModule {
         } catch (error) {
             console.error('Question error:', error);
             this.removeLoadingMessage(loadingId);
-            this.addAssistantMessage('Üzgünüm, bir hata oluştu. Lütfen tekrar deneyin.');
+            this.addAssistantMessage('Sorry, something went wrong. Please try again.');
         }
     }
     
@@ -543,7 +543,7 @@ export default class VQAModule {
         messageEl.innerHTML = `
             <div class="vqa-user-avatar">👤</div>
             <div class="vqa-message-content">
-                <strong>Siz</strong>
+                <strong>You</strong>
                 <p>${this.escapeHtml(message)}</p>
             </div>
         `;
@@ -558,7 +558,7 @@ export default class VQAModule {
         messageEl.innerHTML = `
             <div class="vqa-assistant-avatar">🤖</div>
             <div class="vqa-message-content">
-                <strong>Yapay Zeka Asistan</strong>
+                <strong>Assistant</strong>
                 <div class="vqa-formatted-text">${this.formatMessage(message)}</div>
             </div>
         `;
@@ -575,7 +575,7 @@ export default class VQAModule {
             <div class="vqa-assistant-avatar">🤖</div>
             <div class="vqa-message-content">
                 <div class="spinner" style="width: 20px; height: 20px; border-width: 2px; margin-right: 0.5rem;"></div>
-                <span>Cevap hazırlanıyor...</span>
+                <span>Preparing the answer...</span>
             </div>
         `;
         chatMessages.appendChild(messageEl);

@@ -12,19 +12,19 @@ from datetime import datetime
 app = Flask(__name__)
 CORS(app)  # Enable CORS for all routes
 
-# Ollama konfigürasyonu
+# Ollama settings
 OLLAMA_BASE_URL = os.getenv("OLLAMA_BASE_URL", "http://127.0.0.1:11434")
 MODEL_NAME = os.getenv("MODEL_NAME", "qwen2.5vl:32b")
 
-# Session yönetimi için dosya tabanlı yaklaşım
+# Sessions are stored as files
 SESSIONS_DIR = "/app/sessions"
 
 def get_session_file(session_id):
-    """Session dosyasının yolunu döndür"""
-    return os.path.join(SESSIONS_DIR, f"{session_id}.json")
+    """Return the path of the session file"""
+    return os.path.join(SESSIONS_DIR, f"{os.path.basename(session_id)}.json")
 
 def create_session(image_base64, image_size):
-    """Yeni session oluştur"""
+    """Create a new session"""
     session_id = str(uuid.uuid4())
     session_data = {
         "session_id": session_id,
@@ -41,7 +41,7 @@ def create_session(image_base64, image_size):
     return session_id
 
 def get_session(session_id):
-    """Session verilerini al"""
+    """Read the session data"""
     try:
         with open(get_session_file(session_id), 'r') as f:
             return json.load(f)
@@ -49,7 +49,7 @@ def get_session(session_id):
         return None
 
 def update_session(session_id, question, answer):
-    """Session'a soru-cevap ekle"""
+    """Add a question and its answer to the session"""
     session_data = get_session(session_id)
     if session_data:
         session_data["questions"].append({
@@ -63,7 +63,7 @@ def update_session(session_id, question, answer):
 @app.route('/health', methods=['GET'])
 def health():
     try:
-        # Ollama servisinin çalışıp çalışmadığını kontrol et
+        # Check that the Ollama service is running
         response = requests.get(f"{OLLAMA_BASE_URL}/api/tags")
         if response.status_code == 200:
             return jsonify({
@@ -86,38 +86,38 @@ def health():
 
 @app.route('/upload', methods=['POST'])
 def upload_image():
-    """Resim yükle ve session oluştur"""
+    """Upload an image and create a session"""
     try:
         image_file = request.files.get('image')
         
         if not image_file:
             return jsonify({"error": "Image is required"}), 400
         
-        # Görseli PIL ile aç ve format kontrolü yap
+        # Open the image with PIL and check the format
         image_bytes = image_file.read()
         image = Image.open(io.BytesIO(image_bytes))
         
-        # PNG RGBA modunu RGB'ye çevir (JPEG için gerekli)
+        # Convert transparent PNGs to RGB (needed for JPEG)
         if image.mode in ('RGBA', 'LA', 'P'):
-            # Beyaz arka plan oluştur
+            # White background
             background = Image.new('RGB', image.size, (255, 255, 255))
-            # Alpha varsa kullan, yoksa direkt yapıştır
+            # Use the alpha channel when there is one
             if image.mode == 'P':
                 image = image.convert('RGBA')
             if 'A' in image.mode:
-                background.paste(image, mask=image.split()[-1])  # Alpha kanalını mask olarak kullan
+                background.paste(image, mask=image.split()[-1])  # alpha channel as mask
             else:
                 background.paste(image)
             image = background
         elif image.mode != 'RGB':
             image = image.convert('RGB')
         
-        # Görseli JPEG formatında base64'e çevir (daha küçük)
+        # Encode as JPEG in base64 (smaller)
         img_buffer = io.BytesIO()
         image.save(img_buffer, format='JPEG', quality=85, optimize=True)
         image_base64 = base64.b64encode(img_buffer.getvalue()).decode('utf-8')
         
-        # Session oluştur
+        # Create the session
         session_id = create_session(image_base64, f"{image.size[0]}x{image.size[1]}")
         
         return jsonify({
@@ -132,9 +132,9 @@ def upload_image():
 
 @app.route('/ask', methods=['POST'])
 def ask_question():
-    """Session'daki resim hakkında soru sor"""
+    """Ask a question about the image of the session"""
     try:
-        # Form verilerini al
+        # Read the form data
         question = request.form.get('question', '')
         session_id = request.form.get('session_id', '')
         
@@ -144,7 +144,7 @@ def ask_question():
         if not session_id:
             return jsonify({"error": "Session ID is required"}), 400
         
-        # Session'dan resmi al
+        # Read the image from the session
         session_data = get_session(session_id)
         if not session_data:
             return jsonify({"error": "Session not found. Please upload an image first using /upload endpoint."}), 400
@@ -153,16 +153,16 @@ def ask_question():
         if not image_base64:
             return jsonify({"error": "No image in session. Please upload an image first."}), 400
         
-        # Optimize edilmiş prompt hazırla
-        optimized_prompt = f"""Bu görsel hakkında sorulan soruyu yanıtla: "{question}"
+        # Prepare the prompt
+        optimized_prompt = f"""Answer this question about the image: "{question}"
 
-Lütfen:
-- Doğal ve anlaşılır Türkçe kullan
-- Gereksiz formatlamalar yapma
-- Direkt ve net cevap ver
-- Görselde gördüğün detayları kullan"""
+Please:
+- Answer in the language of the question
+- Do not add unnecessary formatting
+- Be direct and clear
+- Use the details you see in the image"""
         
-        # Ollama API'ye istek gönder
+        # Send the request to the Ollama API
         payload = {
             "model": MODEL_NAME,
             "prompt": optimized_prompt,
@@ -176,7 +176,7 @@ Lütfen:
             result = response.json()
             answer = result.get('response', 'No answer received')
             
-            # Session'a soru-cevap ekle
+            # Add the question and answer to the session
             update_session(session_id, question, answer)
             
             return jsonify({
@@ -194,7 +194,7 @@ Lütfen:
 
 @app.route('/clear', methods=['POST'])
 def clear_session():
-    """Session'ı temizle (dosyayı sil)"""
+    """Clear the session (delete its file)"""
     try:
         session_id = request.form.get('session_id', '')
         if not session_id:
@@ -214,7 +214,7 @@ def clear_session():
 
 @app.route('/status', methods=['GET'])
 def session_status():
-    """Session durumunu kontrol et"""
+    """Check the state of the session"""
     session_id = request.args.get('session_id', '')
     if not session_id:
         return jsonify({
@@ -243,7 +243,7 @@ def session_status():
 
 @app.route('/history', methods=['GET'])
 def get_session_history():
-    """Session geçmişini getir"""
+    """Return the history of the session"""
     session_id = request.args.get('session_id', '')
     if not session_id:
         return jsonify({"error": "Session ID is required"}), 400
@@ -262,7 +262,7 @@ def get_session_history():
 @app.route('/', methods=['GET'])
 def index():
     return jsonify({
-        "service": "Hybrid Visual Q&A Service (Qwen2.5VL-32B)",
+        "service": "Visual Question Answering Service",
         "model": MODEL_NAME,
         "ollama_url": OLLAMA_BASE_URL,
         "endpoints": {

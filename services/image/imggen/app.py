@@ -10,7 +10,7 @@ import io
 app = Flask(__name__)
 CORS(app)  # Enable CORS for all routes
 
-# Model konfigürasyonu
+# Model settings
 model_path = os.getenv("MODEL_PATH", "/app/models/sdxl-turbo")
 device = os.getenv("DEVICE", "cuda" if torch.cuda.is_available() else "cpu")
 local_model_available = os.path.exists(model_path) and os.path.exists(os.path.join(model_path, "model_index.json"))
@@ -19,7 +19,7 @@ print(f"Device: {device}")
 print(f"Model path: {model_path}")
 print(f"Local model available: {local_model_available}")
 
-# Model yükleme stratejisi
+# How the model is loaded
 model_id = os.getenv("MODEL_ID", "stabilityai/sdxl-turbo")
 
 print(f"🚀 SDXL-Turbo Model Loading Strategy")
@@ -28,21 +28,21 @@ print(f"HuggingFace Model: {model_id}")
 print(f"Local Model Path: {model_path}")
 print(f"Local Model Available: {local_model_available}")
 
-# Önce cache'den local_files_only=True ile dene
+# 1. Try the local cache first
 try:
     print(f"🏠 Trying to load from cache with local_files_only=True: {model_id}")
     pipe = AutoPipelineForText2Image.from_pretrained(
         model_id,
         torch_dtype=torch.float16 if device == "cuda" else torch.float32,
         variant="fp16" if device == "cuda" else None,
-        local_files_only=True  # Sadece cache'den yükle
+        local_files_only=True  # cache only
     )
     model_source = "cache"
     print(f"✅ Successfully loaded from cache: {model_id}")
 except Exception as e:
     print(f"❌ Cache loading failed: {e}")
     
-    # Local model path'i dene
+    # 2. Try the local model folder
     if local_model_available:
         try:
             print(f"🏠 Trying to load from local path: {model_path}")
@@ -56,7 +56,7 @@ except Exception as e:
         except Exception as e2:
             print(f"❌ Local path loading failed: {e2}")
             
-            # Son çare: Online download
+            # 3. Last resort: download
             print(f"🌐 Falling back to online download: {model_id}")
             pipe = AutoPipelineForText2Image.from_pretrained(
                 model_id,
@@ -65,7 +65,7 @@ except Exception as e:
             )
             model_source = "online"
     else:
-        # Local model yok, online dene
+        # No local model: download
         print(f"🌐 No local model, trying online: {model_id}")
         pipe = AutoPipelineForText2Image.from_pretrained(
             model_id,
@@ -91,34 +91,49 @@ def health():
         "offline_capable": model_source in ["cache", "local_path"]
     })
 
+SIZES = {"512x512", "768x768", "1024x1024", "1280x720", "720x1280"}
+
+def build_request(data):
+    """Prompt with the style added, and the image size in pixels"""
+    style = str(data.get('style') or 'realistic').replace('-', ' ')
+    size = data.get('size') or '512x512'
+    if size not in SIZES:
+        raise ValueError(f"size must be one of: {', '.join(sorted(SIZES))}")
+    width, height = map(int, size.split('x'))
+    return f"{data['prompt']}, {style} style", width, height
+
 @app.route('/generate', methods=['POST'])
 def generate_image():
     try:
         data = request.get_json()
         prompt = data.get('prompt', '')
-        style = data.get('style', 'realistic')
-        size = data.get('size', '1024x1024')
         
         if not prompt:
             return jsonify({"error": "Prompt is required"}), 400
+        try:
+            full_prompt, width, height = build_request(data)
+        except ValueError as e:
+            return jsonify({"error": str(e)}), 400
         
         print(f"Generating image for prompt: {prompt}")
         
-        # Görsel üretimi
+        # Generate the image
         image = pipe(
-            prompt,
-            num_inference_steps=1,  # SDXL-Turbo için hızlı üretim
-            guidance_scale=0.0,     # SDXL-Turbo için önerilen değer
+            full_prompt,
+            width=width,
+            height=height,
+            num_inference_steps=1,  # SDXL-Turbo needs a single step
+            guidance_scale=0.0,     # recommended value for SDXL-Turbo
         ).images[0]
         
-        # Görseli kaydet
+        # Save the image
         filename = f"{uuid.uuid4()}.png"
         output_path = os.path.join("/app/outputs", filename)
         image.save(output_path)
         
         print(f"Image saved: {filename}")
         
-        # Görseli response olarak döndür
+        # Return the image
         img_io = io.BytesIO()
         image.save(img_io, 'PNG')
         img_io.seek(0)

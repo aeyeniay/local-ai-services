@@ -32,12 +32,16 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-# Ollama konfigürasyonu
+# Ollama settings
 OLLAMA_BASE_URL = os.getenv("OLLAMA_BASE_URL", "http://127.0.0.1:11434")
 MODEL_NAME = os.getenv("MODEL_NAME", "gemma3:27b")
 
-# Quiz session yönetimi
+# Quiz sessions
 QUIZ_SESSIONS_DIR = "/app/quiz_sessions"
+
+def get_quiz_file(quiz_id: str) -> str:
+    """Return the path of the quiz file"""
+    return os.path.join(QUIZ_SESSIONS_DIR, f"{os.path.basename(quiz_id)}.json")
 
 class QuizRequest(BaseModel):
     text: str
@@ -62,30 +66,30 @@ class QuizResponse(BaseModel):
     status: str
 
 def call_ollama_for_quiz_generation(text: str, num_questions: int, difficulty: str, question_type: str) -> List[Dict]:
-    """Ollama ile quiz soruları üret"""
+    """Create quiz questions with Ollama"""
     try:
-        prompt = f"""Aşağıdaki metinden {num_questions} adet {difficulty} seviyesinde {question_type} sorusu üret.
+        prompt = f"""Write {num_questions} {question_type} questions of {difficulty} difficulty about the text below.
 
-Metin: {text}
+Text: {text}
 
-Her soru için şu JSON formatını kullan:
+Use this JSON format:
 {{
   "questions": [
     {{
-      "question": "Soru metni",
-      "options": ["A) Seçenek 1", "B) Seçenek 2", "C) Seçenek 3", "D) Seçenek 4"],
-      "correct_answer": "A) Seçenek 1",
-      "explanation": "Cevap açıklaması",
+      "question": "Question text",
+      "options": ["A) Option 1", "B) Option 2", "C) Option 3", "D) Option 4"],
+      "correct_answer": "A) Option 1",
+      "explanation": "Why this is correct",
       "difficulty": "{difficulty}"
     }}
   ]
 }}
 
-Kurallar:
-- Sorular Türkçe olsun
-- 4 şıklı çoktan seçmeli sorular üret
-- Açıklamalar kısa ve net olsun
-- Sadece JSON formatında yanıt ver
+Rules:
+- Write the questions in the language of the text
+- Multiple choice questions have 4 options
+- Keep the explanations short and clear
+- Answer only in JSON
 
 JSON:"""
 
@@ -118,8 +122,8 @@ JSON:"""
             except json.JSONDecodeError:
                 pass
             
-            # Fallback manual parsing
-            return parse_quiz_response_manually(llm_response)
+            # The answer was not valid JSON
+            return []
         else:
             print(f"Ollama API error: {response.status_code}")
             return []
@@ -128,17 +132,10 @@ JSON:"""
         print(f"Error calling Ollama: {e}")
         return []
 
-def parse_quiz_response_manually(response: str) -> List[Dict]:
-    """Manual quiz response parsing"""
-    questions = []
-    # Basit parsing implementasyonu
-    # Bu kısım LLM yanıtı başarısız olursa fallback olarak çalışır
-    return questions
-
 @app.get("/health")
 async def health_check():
     try:
-        # Ollama bağlantı testi
+        # Test the Ollama connection
         response = requests.get(f"{OLLAMA_BASE_URL}/api/tags", timeout=5)
         ollama_status = "connected" if response.status_code == 200 else "disconnected"
     except:
@@ -160,10 +157,10 @@ async def generate_quiz(request: QuizRequest):
         if not request.text.strip():
             raise HTTPException(status_code=400, detail="Text content is required")
         
-        # Quiz ID oluştur
+        # Create the quiz ID
         quiz_id = str(uuid.uuid4())
         
-        # Her soru tipi için sorular üret
+        # Create questions for each type
         all_questions = []
         
         for question_type in request.question_types:
@@ -174,7 +171,7 @@ async def generate_quiz(request: QuizRequest):
                 question_type=question_type.value
             )
             
-            # Question objelerine dönüştür
+            # Turn the data into Question objects
             for q_data in questions_for_type:
                 question = Question(
                     question=q_data.get("question", ""),
@@ -186,7 +183,7 @@ async def generate_quiz(request: QuizRequest):
                 )
                 all_questions.append(question)
         
-        # Kalan soruları tamamla
+        # Fill up the missing questions
         remaining_questions = request.num_questions - len(all_questions)
         if remaining_questions > 0:
             extra_questions = call_ollama_for_quiz_generation(
@@ -207,7 +204,7 @@ async def generate_quiz(request: QuizRequest):
                 )
                 all_questions.append(question)
         
-        # Quiz session kaydet
+        # Save the quiz session
         quiz_data = {
             "quiz_id": quiz_id,
             "questions": [q.dict() for q in all_questions],
@@ -219,14 +216,14 @@ async def generate_quiz(request: QuizRequest):
         }
         
         os.makedirs(QUIZ_SESSIONS_DIR, exist_ok=True)
-        with open(f"{QUIZ_SESSIONS_DIR}/{quiz_id}.json", "w", encoding="utf-8") as f:
+        with open(get_quiz_file(quiz_id), "w", encoding="utf-8") as f:
             json.dump(quiz_data, f, ensure_ascii=False, indent=2)
         
         return QuizResponse(
             quiz_id=quiz_id,
             questions=all_questions,
             total_questions=len(all_questions),
-            estimated_time=len(all_questions) * 2,  # 2 dakika per soru
+            estimated_time=len(all_questions) * 2,  # 2 minutes per question
             status="success"
         )
     except Exception as e:
@@ -253,22 +250,22 @@ class AnswerResponse(BaseModel):
 async def submit_answer(request: AnswerRequest):
     """Submit answer for a quiz question"""
     try:
-        # Quiz session yükle
-        quiz_file = f"{QUIZ_SESSIONS_DIR}/{request.quiz_id}.json"
+        # Load the quiz session
+        quiz_file = get_quiz_file(request.quiz_id)
         if not os.path.exists(quiz_file):
             raise HTTPException(status_code=404, detail="Quiz not found")
         
         with open(quiz_file, "r", encoding="utf-8") as f:
             quiz_data = json.load(f)
         
-        # Geçerli soru kontrolü
+        # Check the question index
         if request.question_index >= len(quiz_data["questions"]):
             raise HTTPException(status_code=400, detail="Invalid question index")
         
         current_question = quiz_data["questions"][request.question_index]
         correct = request.user_answer.strip() == current_question["correct_answer"].strip()
         
-        # Cevabı kaydet
+        # Store the answer
         quiz_data["answers"].append({
             "question_index": request.question_index,
             "user_answer": request.user_answer,
@@ -276,11 +273,11 @@ async def submit_answer(request: AnswerRequest):
             "timestamp": datetime.now().isoformat()
         })
         
-        # Skoru güncelle
+        # Update the score
         if correct:
             quiz_data["score"] += 1
         
-        # Sonraki soruyu hazırla
+        # Prepare the next question
         next_question_index = request.question_index + 1
         next_question = None
         quiz_completed = next_question_index >= len(quiz_data["questions"])
@@ -289,7 +286,7 @@ async def submit_answer(request: AnswerRequest):
             next_question = quiz_data["questions"][next_question_index]
             quiz_data["current_question"] = next_question_index
         
-        # Session'ı güncelle
+        # Update the session
         with open(quiz_file, "w", encoding="utf-8") as f:
             json.dump(quiz_data, f, ensure_ascii=False, indent=2)
         
@@ -311,7 +308,7 @@ async def submit_answer(request: AnswerRequest):
 async def get_quiz_status(quiz_id: str):
     """Get current quiz status"""
     try:
-        quiz_file = f"{QUIZ_SESSIONS_DIR}/{quiz_id}.json"
+        quiz_file = get_quiz_file(quiz_id)
         if not os.path.exists(quiz_file):
             raise HTTPException(status_code=404, detail="Quiz not found")
         

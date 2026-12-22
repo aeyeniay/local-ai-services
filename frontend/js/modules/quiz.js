@@ -12,9 +12,9 @@ export default class QuizModule {
     render() {
         this.container.innerHTML = `
             <div class="module-header">
-                <h2 class="module-title">❓ Quiz Oluşturma</h2>
+                <h2 class="module-title">❓ Quiz Generator</h2>
                 <p class="module-description">
-                    Metinlerden otomatik olarak çoktan seçmeli sorular oluşturun. Eğitim ve değerlendirme için ideal.
+                    Create multiple choice questions from a text, for teaching and assessment.
                 </p>
             </div>
 
@@ -22,23 +22,23 @@ export default class QuizModule {
                 <!-- Input Section -->
                 <div class="quiz-input-section">
                     <div class="section-header">
-                        <h3 class="section-title">📝 Kaynak Metin</h3>
+                        <h3 class="section-title">📝 Source Text</h3>
                     </div>
                     
                     <textarea 
                         id="sourceText" 
                         class="quiz-textarea"
-                        placeholder="Quiz oluşturulacak metni buraya girin...
+                        placeholder="Enter the text for the quiz...
 
-Örnek:
-Yapay zeka, bilgisayar sistemlerinin insan benzeri düşünme, öğrenme ve problem çözme yeteneklerini taklit etmesini sağlayan bir teknoloji dalıdır. Makine öğrenimi, yapay zekanın bir alt dalı olup, sistemlerin deneyimlerden öğrenerek performanslarını artırmalarını sağlar."
+Example:
+Artificial intelligence is a field of technology that lets computers imitate human thinking, learning and problem solving. Machine learning is a part of it: systems learn from experience and improve their results."
                         rows="10"
                     ></textarea>
                     
                     <div class="quiz-settings">
                         <div class="setting-group">
                             <label class="setting-label">
-                                <span>🔢 Soru Sayısı</span>
+                                <span>🔢 Number of Questions</span>
                                 <span id="questionCountValue" class="setting-value">5</span>
                             </label>
                             <input 
@@ -55,15 +55,15 @@ Yapay zeka, bilgisayar sistemlerinin insan benzeri düşünme, öğrenme ve prob
                     <div class="quiz-actions">
                         <button class="btn btn-primary btn-lg" id="generateBtn">
                             <span>✨</span>
-                            <span>Quiz Oluştur</span>
+                            <span>Create Quiz</span>
                         </button>
                         <button class="btn btn-secondary" id="clearBtn">
                             <span>🗑️</span>
-                            <span>Temizle</span>
+                            <span>Clear</span>
                         </button>
                         <button class="btn btn-secondary" id="sampleBtn">
                             <span>📋</span>
-                            <span>Örnek Metin</span>
+                            <span>Sample Text</span>
                         </button>
                     </div>
                 </div>
@@ -71,15 +71,15 @@ Yapay zeka, bilgisayar sistemlerinin insan benzeri düşünme, öğrenme ve prob
                 <!-- Results Section -->
                 <div class="quiz-results-section" id="resultsSection" style="display: none;">
                     <div class="section-header">
-                        <h3 class="section-title">📋 Oluşturulan Quiz</h3>
+                        <h3 class="section-title">📋 Quiz</h3>
                         <div class="quiz-header-actions">
                             <button class="btn btn-secondary btn-sm" id="exportBtn">
                                 <span>💾</span>
-                                <span>JSON İndir</span>
+                                <span>Download JSON</span>
                             </button>
                             <button class="btn btn-secondary btn-sm" id="printBtn">
                                 <span>🖨️</span>
-                                <span>Yazdır</span>
+                                <span>Print</span>
                             </button>
                         </div>
                     </div>
@@ -299,7 +299,7 @@ Yapay zeka, bilgisayar sistemlerinin insan benzeri düşünme, öğrenme ve prob
         const text = sourceText.value.trim();
         
         if (!text) {
-            alert('Lütfen kaynak metni girin');
+            alert('Please enter a source text');
             return;
         }
         
@@ -307,7 +307,7 @@ Yapay zeka, bilgisayar sistemlerinin insan benzeri düşünme, öğrenme ve prob
             generateBtn.disabled = true;
             generateBtn.innerHTML = `
                 <div class="spinner" style="width: 20px; height: 20px; border-width: 2px; margin: 0;"></div>
-                <span>Quiz oluşturuluyor...</span>
+                <span>Creating the quiz...</span>
             `;
             
             const response = await fetch(this.apiUrl, {
@@ -330,12 +330,12 @@ Yapay zeka, bilgisayar sistemlerinin insan benzeri düşünme, öğrenme ve prob
             
         } catch (error) {
             console.error('Quiz generation error:', error);
-            alert('Quiz oluşturulurken bir hata oluştu: ' + error.message);
+            alert('The quiz could not be created: ' + error.message);
         } finally {
             generateBtn.disabled = false;
             generateBtn.innerHTML = `
                 <span>✨</span>
-                <span>Quiz Oluştur</span>
+                <span>Create Quiz</span>
             `;
         }
     }
@@ -357,12 +357,12 @@ Yapay zeka, bilgisayar sistemlerinin insan benzeri düşünme, öğrenme ve prob
                 <div class="question-options">
                     ${q.options.map((option, optIndex) => {
                         const letter = String.fromCharCode(65 + optIndex); // A, B, C, D
-                        const isCorrect = optIndex === q.correct_answer;
+                        const isCorrect = option.trim() === q.correct_answer.trim();
                         return `
                             <div class="option-item ${isCorrect ? 'correct' : ''}">
                                 <div class="option-letter">${letter}</div>
-                                <div class="option-text">${this.escapeHtml(option)}</div>
-                                ${isCorrect ? '<div class="correct-indicator">✓ Doğru</div>' : ''}
+                                <div class="option-text">${this.escapeHtml(option.replace(/^[A-D][).]\s*/, ''))}</div>
+                                ${isCorrect ? '<div class="correct-indicator">✓ Correct</div>' : ''}
                             </div>
                         `;
                     }).join('')}
@@ -400,11 +400,11 @@ Yapay zeka, bilgisayar sistemlerinin insan benzeri düşünme, öğrenme ve prob
     }
     
     loadSample() {
-        const sample = `Yapay zeka, bilgisayar sistemlerinin insan benzeri düşünme, öğrenme ve problem çözme yeteneklerini taklit etmesini sağlayan bir teknoloji dalıdır. Makine öğrenimi, yapay zekanın bir alt dalı olup, sistemlerin deneyimlerden öğrenerek performanslarını artırmalarını sağlar.
+        const sample = `Artificial intelligence is a field of technology that lets computers imitate human thinking, learning and problem solving. Machine learning is a part of it: systems learn from experience and improve their results.
 
-Derin öğrenme ise makine öğreniminin bir alt dalıdır ve yapay sinir ağları kullanarak çalışır. Bu ağlar, insan beyninin yapısından esinlenerek tasarlanmıştır ve çok katmanlı yapıları sayesinde karmaşık problemleri çözebilir.
+Deep learning is a part of machine learning and works with artificial neural networks. These networks were inspired by the human brain, and their many layers let them solve complex problems.
 
-Doğal dil işleme, yapay zekanın bir başka önemli uygulamasıdır. Bu teknoloji, bilgisayarların insan dilini anlama, yorumlama ve üretme yeteneğini geliştirir. Günümüzde chatbot'lar ve sesli asistanlar bu teknolojinin yaygın örnekleridir.`;
+Natural language processing is another important application. It helps computers to understand, interpret and produce human language. Chatbots and voice assistants are common examples.`;
         
         document.getElementById('sourceText').value = sample;
     }

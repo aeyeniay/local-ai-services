@@ -13,10 +13,10 @@ export default class ImgGenModule {
     render() {
         this.container.innerHTML = `
             <div class="module-header">
-                <h2 class="module-title">🎨 Görsel Üretimi</h2>
+                <h2 class="module-title">🎨 Image Generation</h2>
                 <p class="module-description">
-                    Metin açıklamalarından profesyonel görseller oluşturun.
-                    SDXL-Turbo modeli ile hızlı ve yüksek kaliteli görsel üretimi.
+                    Create images from a text description.
+                    Fast generation with the SDXL-Turbo model.
                 </p>
             </div>
 
@@ -24,13 +24,13 @@ export default class ImgGenModule {
             <div class="imggen-form">
                 <div class="form-group">
                     <label class="form-label">
-                        <span class="label-text">✍️ Görsel Açıklaması (Prompt)</span>
-                        <span class="label-hint">İngilizce yazmanız önerilir</span>
+                        <span class="label-text">✍️ Prompt</span>
+                        <span class="label-hint">English works best</span>
                     </label>
                     <textarea 
                         id="promptInput" 
                         class="form-textarea"
-                        placeholder="Örnek: a beautiful sunset over mountains with clouds and birds flying in the sky"
+                        placeholder="Example: a beautiful sunset over mountains with clouds and birds flying in the sky"
                         rows="4"
                     ></textarea>
                 </div>
@@ -38,23 +38,23 @@ export default class ImgGenModule {
                 <div class="form-row">
                     <div class="form-group">
                         <label class="form-label">
-                            <span class="label-text">🎭 Stil</span>
+                            <span class="label-text">🎭 Style</span>
                         </label>
                         <select id="styleSelect" class="form-select">
-                            <option value="realistic">Gerçekçi (Realistic)</option>
-                            <option value="artistic">Sanatsal (Artistic)</option>
-                            <option value="digital-art">Dijital Sanat</option>
-                            <option value="oil-painting">Yağlı Boya</option>
-                            <option value="watercolor">Sulu Boya</option>
+                            <option value="realistic">Realistic</option>
+                            <option value="artistic">Artistic</option>
+                            <option value="digital-art">Digital art</option>
+                            <option value="oil-painting">Oil painting</option>
+                            <option value="watercolor">Watercolour</option>
                             <option value="anime">Anime</option>
                             <option value="3d-render">3D Render</option>
-                            <option value="photography">Fotoğraf</option>
+                            <option value="photography">Photography</option>
                         </select>
                     </div>
 
                     <div class="form-group">
                         <label class="form-label">
-                            <span class="label-text">📐 Boyut</span>
+                            <span class="label-text">📐 Size</span>
                         </label>
                         <select id="sizeSelect" class="form-select">
                             <option value="512x512">512 x 512</option>
@@ -69,43 +69,43 @@ export default class ImgGenModule {
                 <div class="form-actions">
                     <button class="btn btn-primary btn-lg" id="generateBtn">
                         <span>✨</span>
-                        <span>Görsel Üret</span>
+                        <span>Generate</span>
                     </button>
                     <button class="btn btn-secondary btn-lg" id="randomBtn">
                         <span>🎲</span>
-                        <span>Rastgele Prompt</span>
+                        <span>Random Prompt</span>
                     </button>
                 </div>
             </div>
 
             <!-- Quick Prompts -->
             <div class="quick-prompts" id="quickPrompts">
-                <div class="quick-prompts-title">💡 Hızlı Prompt'lar:</div>
+                <div class="quick-prompts-title">💡 Quick prompts:</div>
                 <button class="quick-prompt-btn" data-prompt="a beautiful sunset over mountains with dramatic clouds">
-                    🌅 Dağlarda Gün Batımı
+                    🌅 Mountain Sunset
                 </button>
                 <button class="quick-prompt-btn" data-prompt="a futuristic city with flying cars and neon lights at night">
-                    🌆 Fütüristik Şehir
+                    🌆 Futuristic City
                 </button>
                 <button class="quick-prompt-btn" data-prompt="a serene lake surrounded by autumn trees with reflections">
-                    🍂 Sonbahar Gölü
+                    🍂 Autumn Lake
                 </button>
                 <button class="quick-prompt-btn" data-prompt="a majestic lion portrait with golden mane, professional photography">
-                    🦁 Aslan Portresi
+                    🦁 Lion Portrait
                 </button>
                 <button class="quick-prompt-btn" data-prompt="a cozy coffee shop interior with warm lighting and plants">
-                    ☕ Rahat Kafe
+                    ☕ Cosy Café
                 </button>
                 <button class="quick-prompt-btn" data-prompt="an astronaut floating in space with earth in background">
-                    🚀 Uzayda Astronot
+                    🚀 Astronaut in Space
                 </button>
             </div>
 
             <!-- Results Section -->
             <div class="imggen-results" id="resultsSection" style="display: none;">
                 <div class="results-header">
-                    <h3 class="results-title">🖼️ Üretilen Görseller</h3>
-                    <span class="results-count" id="resultsCount">0 görsel</span>
+                    <h3 class="results-title">🖼️ Generated Images</h3>
+                    <span class="results-count" id="resultsCount">0 images</span>
                 </div>
                 <div class="imggen-gallery" id="gallery">
                     <!-- Generated images will appear here -->
@@ -400,7 +400,7 @@ export default class ImgGenModule {
         const prompt = promptInput.value.trim();
         
         if (!prompt) {
-            alert('Lütfen bir görsel açıklaması yazın');
+            alert('Please write a prompt');
             return;
         }
         
@@ -409,7 +409,7 @@ export default class ImgGenModule {
             generateBtn.disabled = true;
             generateBtn.innerHTML = `
                 <div class="spinner" style="width: 20px; height: 20px; border-width: 2px; margin: 0;"></div>
-                <span>Görsel üretiliyor...</span>
+                <span>Generating...</span>
             `;
             
             // Prepare request
@@ -432,7 +432,7 @@ export default class ImgGenModule {
                 throw new Error(`API error: ${response.status}`);
             }
             
-            // Backend PNG dosyasını doğrudan döndürüyor
+            // The service returns the PNG file directly
             const blob = await response.blob();
             const imageUrl = URL.createObjectURL(blob);
             
@@ -447,13 +447,13 @@ export default class ImgGenModule {
             
         } catch (error) {
             console.error('Generation error:', error);
-            alert('Görsel üretilirken bir hata oluştu: ' + error.message);
+            alert('The image could not be generated: ' + error.message);
         } finally {
             // Reset button
             generateBtn.disabled = false;
             generateBtn.innerHTML = `
                 <span>✨</span>
-                <span>Görsel Üret</span>
+                <span>Generate</span>
             `;
         }
     }
@@ -467,7 +467,7 @@ export default class ImgGenModule {
         
         // Show results section
         resultsSection.style.display = 'block';
-        resultsCount.textContent = `${this.generatedImages.length} görsel`;
+        resultsCount.textContent = `${this.generatedImages.length} images`;
         
         // Create image card
         const card = document.createElement('div');
@@ -494,7 +494,7 @@ export default class ImgGenModule {
                         <button 
                             class="btn-icon" 
                             onclick="window.open('${imageData.imageUrl}', '_blank')"
-                            title="Tam boyut görüntüle"
+                            title="View full size"
                         >
                             🔍
                         </button>
@@ -541,10 +541,10 @@ export default class ImgGenModule {
         const now = new Date();
         const diff = Math.floor((now - date) / 1000); // seconds
         
-        if (diff < 60) return 'Az önce';
-        if (diff < 3600) return Math.floor(diff / 60) + ' dakika önce';
-        if (diff < 86400) return Math.floor(diff / 3600) + ' saat önce';
-        return date.toLocaleDateString('tr-TR');
+        if (diff < 60) return 'Just now';
+        if (diff < 3600) return Math.floor(diff / 60) + ' min ago';
+        if (diff < 86400) return Math.floor(diff / 3600) + ' h ago';
+        return date.toLocaleDateString('en-GB');
     }
     
     escapeHtml(text) {

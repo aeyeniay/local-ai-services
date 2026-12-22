@@ -1,6 +1,6 @@
 FROM nvidia/cuda:12.1.1-cudnn8-runtime-ubuntu22.04
 
-# Python kurulumu - Ubuntu 22.04 uyumlu paket isimleri
+# Python
 RUN apt-get update && apt-get install -y \
     python3 \
     python3-pip \
@@ -8,24 +8,22 @@ RUN apt-get update && apt-get install -y \
     git \
     && rm -rf /var/lib/apt/lists/*
 
-# Python 3'ü varsayılan yap
+# Make Python 3 the default
 RUN update-alternatives --install /usr/bin/python python /usr/bin/python3 1
 RUN update-alternatives --install /usr/bin/pip pip /usr/bin/pip3 1
 
 WORKDIR /app
 
-# Python paketlerini kopyala ve yükle
+# Install the Python packages
 COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
 
-# Uygulama kodunu kopyala
+# Copy the application
 COPY app.py .
 
-# Çıktı dizinini oluştur
+# Create the output folder
 RUN mkdir -p /app/outputs
 
-# Port'u aç
 EXPOSE 8000
 
-# Uygulamayı başlat
 CMD ["python", "app.py"]

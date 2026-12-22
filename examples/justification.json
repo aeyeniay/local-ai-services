@@ -1,0 +1,8 @@
+{
+  "subject": "Purchase of an AI server",
+  "brief": "We need a server with a data centre GPU to run language models inside our own network.",
+  "format_type": "justification",
+  "signatories": [
+    { "name": "Jane Smith", "title": "IT Manager" }
+  ]
+}

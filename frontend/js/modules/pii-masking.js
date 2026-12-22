@@ -12,9 +12,9 @@ export default class PIIMaskingModule {
     render() {
         this.container.innerHTML = `
             <div class="module-header">
-                <h2 class="module-title">🔒 Kişisel Veri Maskeleme</h2>
+                <h2 class="module-title">🔒 Personal Data Masking</h2>
                 <p class="module-description">
-                    Metinlerdeki kişisel verileri (ad, telefon, e-posta, TC kimlik, vb.) otomatik tespit edin ve maskeleyin.
+                    Find and mask personal data in a text (names, phone numbers, e-mail addresses, ID numbers and more).
                 </p>
             </div>
 
@@ -22,35 +22,35 @@ export default class PIIMaskingModule {
                 <!-- Input Section -->
                 <div class="pii-input-section">
                     <div class="section-header">
-                        <h3 class="section-title">📝 Metin Girişi</h3>
+                        <h3 class="section-title">📝 Text</h3>
                     </div>
                     
                     <textarea 
                         id="inputText" 
                         class="pii-textarea"
-                        placeholder="Kişisel veri içeren metni buraya yapıştırın...
+                        placeholder="Paste a text that contains personal data...
 
-Örnek: 
-Sayın Ahmet Yılmaz,
-TC Kimlik No: 12345678901
-Telefon: 0532 123 45 67
-E-posta: ahmet.yilmaz@example.com
-Adres: Atatürk Caddesi No:123 Çankaya/Ankara"
+Example:
+Dear Jane Smith,
+National ID: 12345678901
+Phone: +44 20 7946 0000
+E-mail: jane.smith@example.com
+Address: 12 Example Street, London"
                         rows="12"
                     ></textarea>
                     
                     <div class="pii-actions">
                         <button class="btn btn-primary btn-lg" id="maskBtn">
                             <span>🔒</span>
-                            <span>Maskelemeyi Başlat</span>
+                            <span>Mask</span>
                         </button>
                         <button class="btn btn-secondary" id="clearBtn">
                             <span>🗑️</span>
-                            <span>Temizle</span>
+                            <span>Clear</span>
                         </button>
                         <button class="btn btn-secondary" id="sampleBtn">
                             <span>📋</span>
-                            <span>Örnek Metni Yükle</span>
+                            <span>Load Sample Text</span>
                         </button>
                     </div>
                 </div>
@@ -58,8 +58,8 @@ Adres: Atatürk Caddesi No:123 Çankaya/Ankara"
                 <!-- Results Section -->
                 <div class="pii-results-section" id="resultsSection" style="display: none;">
                     <div class="section-header">
-                        <h3 class="section-title">✅ Maskelenmiş Metin</h3>
-                        <span class="results-badge" id="maskedCount">0 veri maskelendi</span>
+                        <h3 class="section-title">✅ Masked Text</h3>
+                        <span class="results-badge" id="maskedCount">0 items masked</span>
                     </div>
                     
                     <div class="pii-output" id="outputText">
@@ -73,11 +73,11 @@ Adres: Atatürk Caddesi No:123 Çankaya/Ankara"
                     <div class="pii-actions">
                         <button class="btn btn-secondary" id="copyBtn">
                             <span>📋</span>
-                            <span>Kopyala</span>
+                            <span>Copy</span>
                         </button>
                         <button class="btn btn-secondary" id="downloadBtn">
                             <span>💾</span>
-                            <span>İndir (.txt)</span>
+                            <span>Download (.txt)</span>
                         </button>
                     </div>
                 </div>
@@ -117,7 +117,7 @@ Adres: Atatürk Caddesi No:123 Çankaya/Ankara"
                 margin-bottom: 1rem;
             }
             
-            .section-title {
+            .content .section-title {
                 font-size: 1.125rem;
                 font-weight: 600;
                 color: var(--text-primary);
@@ -236,7 +236,7 @@ Adres: Atatürk Caddesi No:123 Çankaya/Ankara"
         const text = inputText.value.trim();
         
         if (!text) {
-            alert('Lütfen maskelenecek metni girin');
+            alert('Please enter a text');
             return;
         }
         
@@ -244,7 +244,7 @@ Adres: Atatürk Caddesi No:123 Çankaya/Ankara"
             maskBtn.disabled = true;
             maskBtn.innerHTML = `
                 <div class="spinner" style="width: 20px; height: 20px; border-width: 2px; margin: 0;"></div>
-                <span>Maskeleniyor...</span>
+                <span>Masking...</span>
             `;
             
             const response = await fetch(this.apiUrl, {
@@ -264,12 +264,12 @@ Adres: Atatürk Caddesi No:123 Çankaya/Ankara"
             
         } catch (error) {
             console.error('Masking error:', error);
-            alert('Maskeleme sırasında bir hata oluştu: ' + error.message);
+            alert('The text could not be masked: ' + error.message);
         } finally {
             maskBtn.disabled = false;
             maskBtn.innerHTML = `
                 <span>🔒</span>
-                <span>Maskelemeyi Başlat</span>
+                <span>Mask</span>
             `;
         }
     }
@@ -285,10 +285,10 @@ Adres: Atatürk Caddesi No:123 Çankaya/Ankara"
         // Display masked text
         outputText.textContent = data.masked_text;
         
-        // Count masked entities (backend returns 'detected_entities')
-        const entities = data.detected_entities || data.entities || [];
+        // Count what was really masked
+        const entities = data.masked_entities || [];
         const totalMasked = entities.length;
-        maskedCount.textContent = `${totalMasked} veri maskelendi`;
+        maskedCount.textContent = `${totalMasked} items masked`;
         
         // Display statistics
         if (entities.length > 0) {
@@ -298,20 +298,20 @@ Adres: Atatürk Caddesi No:123 Çankaya/Ankara"
             });
             
             const typeLabels = {
-                'PERSON': '👤 Kişi Adı',
-                'PHONE': '📞 Telefon',
-                'EMAIL': '📧 E-posta',
-                'ID_NUMBER': '🆔 TC Kimlik',
+                'PERSON': '👤 Name',
+                'PHONE': '📞 Phone',
+                'EMAIL': '📧 E-mail',
+                'ID_NUMBER': '🆔 National ID',
                 'IBAN': '🏦 IBAN',
-                'ADDRESS': '📍 Adres',
-                'BIRTH_DATE': '📅 Doğum Tarihi',
-                'BIRTH_PLACE': '🏠 Doğum Yeri',
-                'CREDIT_CARD': '💳 Kredi Kartı',
-                'PASSPORT': '🛂 Pasaport',
-                'IP_ADDRESS': '🌐 IP Adresi',
-                'GENDER': '⚧ Cinsiyet',
-                'HEALTH': '🏥 Sağlık',
-                'BIOMETRIC': '👆 Biyometrik'
+                'ADDRESS': '📍 Address',
+                'BIRTH_DATE': '📅 Date of Birth',
+                'BIRTH_PLACE': '🏠 Place of Birth',
+                'CREDIT_CARD': '💳 Credit Card',
+                'PASSPORT': '🛂 Passport',
+                'IP_ADDRESS': '🌐 IP Address',
+                'GENDER': '⚧ Gender',
+                'HEALTH': '🏥 Health',
+                'BIOMETRIC': '👆 Biometric'
             };
             
             statsSection.innerHTML = `
@@ -338,7 +338,7 @@ Adres: Atatürk Caddesi No:123 Çankaya/Ankara"
         navigator.clipboard.writeText(text).then(() => {
             const copyBtn = document.getElementById('copyBtn');
             const originalHTML = copyBtn.innerHTML;
-            copyBtn.innerHTML = '<span>✅</span><span>Kopyalandı!</span>';
+            copyBtn.innerHTML = '<span>✅</span><span>Copied!</span>';
             setTimeout(() => {
                 copyBtn.innerHTML = originalHTML;
             }, 2000);
@@ -363,18 +363,18 @@ Adres: Atatürk Caddesi No:123 Çankaya/Ankara"
     }
     
     loadSample() {
-        const sample = `Sayın Ahmet Yılmaz,
+        const sample = `Dear Jane Smith,
 
-TC Kimlik No: 12345678901
-Telefon: 0532 123 45 67
-E-posta: ahmet.yilmaz@example.com
-IBAN: TR33 0006 1005 1978 6457 8413 26
-Adres: Atatürk Caddesi No:123 Çankaya/Ankara
+National ID: 12345678901
+Phone: +44 20 7946 0000
+E-mail: jane.smith@example.com
+IBAN: GB82 WEST 1234 5698 7654 32
+Address: 12 Example Street, London
 
-Başvurunuz 15 Ekim 2025 tarihinde alınmıştır.
+We received your application on 15 October 2025.
 
-Saygılarımızla,
-XYZ Şirketi İnsan Kaynakları Departmanı`;
+Kind regards,
+Human Resources, Example Ltd`;
         
         document.getElementById('inputText').value = sample;
     }

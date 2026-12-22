@@ -50,7 +50,7 @@ models/*
 .env.local
 .env.production
 
-# AI Hub specific
+# Runtime files
 services/*/uploads/
 services/*/outputs/
 services/*/sessions/
@@ -67,19 +67,8 @@ services/*/quiz_sessions/
 *.tmp
 *.temp
 
-services/text/template-rewrite/templates/gerekceler/*.docx
-services/text/template-rewrite/templates/gerekceler/*.pdf
-services/text/template-rewrite/templates/gerekceler/*.doc
-**/gerekceler/**/*.docx
-**/gerekceler/**/*.pdf
-**/gerekceler/**/*.doc
-
-services/text/belgenet/templates/belgenet/*.docx
-services/text/belgenet/templates/belgenet/*.pdf
-services/text/belgenet/templates/belgenet/*.doc
-**/belgenet/**/*.docx
-**/belgenet/**/*.pdf
-**/belgenet/**/*.doc
+# Example documents for the document generator stay local
+services/text/template-rewrite/templates/
 
 **/sensitive/
 **/confidential/

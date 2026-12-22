@@ -23,18 +23,19 @@ app.add_middleware(
 
 # Ollama configuration
 OLLAMA_BASE_URL = os.getenv("OLLAMA_BASE_URL", "http://localhost:11434")
+MODEL_NAME = os.getenv("MODEL_NAME", "gemma3:27b")
 
 class TextRequest(BaseModel):
     text: str
     masking_type: str = "replace"  # replace, hash, encrypt
     entities: List[str] = []  # Specific entities to mask
-    model: str = "gemma3:27b"  # LLM model to use
+    model: str = MODEL_NAME  # LLM model to use
 
 class MaskingResponse(BaseModel):
     original_text: str
     masked_text: str
     detected_entities: List[Dict[str, Any]]
-    masked_entities: List[Dict[str, Any]]  # Maskelenmiş bilgiler
+    masked_entities: List[Dict[str, Any]]  # what was masked and with what
     status: str
     model_used: str
 
@@ -42,110 +43,83 @@ class MaskingResponse(BaseModel):
 async def health_check():
     return {"status": "healthy", "service": "pii-masking-llm"}
 
-def call_llm_for_pii_detection(text: str, model: str = "gemma3:27b") -> List[Dict[str, Any]]:
+def call_llm_for_pii_detection(text: str, model: str = MODEL_NAME) -> List[Dict[str, Any]]:
     """Use LLM to detect PII entities in text"""
     try:
-        prompt = f"""Aşağıdaki metinde kişisel bilgileri (PII) tespit et ve JSON formatında döndür. Her tespit ettiğin bilgiyi şu formatta belirt:
+        prompt = f"""Find the personal data (PII) in the text below and return it as JSON in this format:
 
 {{
   "entities": [
-    {{"type": "PERSON", "value": "İsim Soyisim", "start": 0, "end": 10, "confidence": 0.95}},
+    {{"type": "PERSON", "value": "First Last", "start": 0, "end": 10, "confidence": 0.95}},
     {{"type": "EMAIL", "value": "email@example.com", "start": 15, "end": 30, "confidence": 0.95}}
   ]
 }}
 
-GÖREV: Metindeki TÜM kişisel bilgileri bul ve listele. Sadece isim değil, şunları da bul:
-- Cinsiyet: "kadın", "erkek", "kadın olarak"
-- Medeni hal: "evli", "bekar", "eşi", "çocuk"
-- Sağlık: "astım", "hastalık", "sağlık", "muayene"
-- Biyometrik: "parmak izi", "fotoğraf", "ses", "video"
-- Sosyal: "sendika", "dernek", "vakıf", "üye"
-- Hobiler: "yüzme", "fotoğrafçılık", "spor"
-- Belgeler: "özgeçmiş", "rapor", "değerlendirme"
+TASK: find ALL personal data in the text, not only names. The text can be in any language, for example English or Turkish. Copy each value exactly as it is written in the text.
 
-Tespit edilecek PII türleri:
-Kimlik & Nüfus:
-- PERSON — Ad/Soyad: "Mehmet Ali Öz"
-- BIRTH_DATE — Doğum tarihi/yılı: “12.03.1990”, “1990”
-- BIRTH_PLACE — Doğum yeri: “Ankara/Çankaya”
-- ID_NUMBER — T.C. Kimlik No: “11 haneli TC”
-- MOTHER_MAIDEN_NAME — Anne kızlık soyadı (varsa)
-- SIGNATURE — Islak/elektronik imza (metinle ifade edilmişse)
-İletişim & Adres:
-- ADDRESS — Açık adres / posta: “İnönü Mah. ... No:12/5”
-- ZIP_CODE — Posta Kodu: “34000”
-- PHONE — Telefon/GSM: “+90 5xx xxx xx xx”
-- EMAIL — E-posta: “ad.soyad@...”
-- SOCIAL_HANDLE — Sosyal hesap adı/kullanıcı adı (varsa)
-Finans & Kimlik Doğrulama:
-- CREDIT_CARD — Kredi kartı numarası/PAN
-- IBAN — TR ile başlayan IBAN
-- BANK_ACCOUNT — Banka hesap numarası (IBAN dışı)
-- TAX_NUMBER — Vergi no
-- SSN — Sosyal güvenlik numarası (SGK no eşleniği/SSN)
-- FINANCIAL_DOC — Fatura, dekont, ekstre gibi belge numaraları
-Resmi Belge & Numaralar:
-- PASSPORT — Pasaport no
-- DRIVER_LICENSE — Sürücü belgesi no
-- LICENSE_PLATE — Araç plakası
-- STUDENT_EMPLOYEE_ID — Öğrenci/çalışan/müşteri numaraları (kurumsal ID)
-- OTHER_ID — Diğer kimlikleyiciler (bilet no, başvuru no vb.)
-Biyometrik, Görsel-İşitsel:
-- BIOMETRIC — Parmak izi, yüz/iris verisi, biyometrik şablonlar
-- PHOTO — Fotoğraf (kişiyi tanımlayan görsel)
-- VIDEO — Görüntü kayıtları
-- AUDIO — Ses kayıtları
-Sağlık & Özel Nitelikli:
-- HEALTH — Sağlık verisi/rapor, hastalık öyküsü, engellilik bilgisi, astım, alerji, operasyon, muayene
-- GENETIC — Genetik veriler, kalıtsal hastalıklar
-- SEX_LIFE — Cinsel hayat/cinsel yönelim, cinsel tercihler
-- CRIMINAL_CONVICTION — Ceza mahkûmiyeti ve güvenlik tedbirleri, suç geçmişi
-- BIOMETRIC — Parmak izi, yüz tanıma, iris, ses tanıma, DNA, biyometrik şablonlar
-- PHOTO — Fotoğraf, görsel tanımlama, kimlik fotoğrafı, profil resmi
-- VIDEO — Görüntü kayıtları, kamera kayıtları, video tanımlama
-- AUDIO — Ses kayıtları, ses tanıma, telefon kayıtları
-İnanç, Görüş, Aidiyet (Özel Nitelikli):
-- RACE_ETHNICITY — Irk/etnik köken
-- RELIGION_SECT — Din/mezhep/diğer inançlar
-- POLITICAL_OPINION — Siyasi düşünce
-- PHILOSOPHICAL_BELIEF — Felsefi inanç
-- UNION_ASSOC_MEMBERSHIP — Dernek/vakıf/sendika üyeliği
-- CLOTHING — Kılık ve kıyafet (inanç/aidiyeti ifşa eden)
-Konum & Ağ:
-- IP_ADDRESS — IP
-- MAC_ADDRESS — MAC
-- IMEI — IMEI
-- GPS_COORDINATES — Enlem/boylam
-- DEVICE_ID — Cihaz/advertising ID (IDFA/GAID vb.)
-Demografi & Tercihler:
-- GENDER — Cinsiyet, kadın/erkek, cinsiyet kimliği
-- MARITAL_STATUS — Medeni hâl, evli/bekar/boşanmış, eş durumu, çocuk durumu
-- HOBBIES_PREFERENCES — Hobiler/tercihler, spor, sanat, müzik, fotoğrafçılık, yüzme
-- AFFILIATIONS — Grup üyelikleri, sendika, dernek, vakıf, kulüp, topluluk
-- FAMILY — Aile birey bilgileri, eş, çocuk, anne, baba, kardeş
-Belgeler & İçerikler:
-- CV_RESUME — Özgeçmiş, CV, resume, başvuru belgesi
-- OFFICIAL_DOC — Nüfus cüzdanı fotokopileri, kimlik belgeleri
-- REPORT — Müşteri şikâyet/performans/mülakat değerlendirme raporları, değerlendirme
-- LETTER — Mektup/davet yazıları, yazışmalar, bildirimler
+Types of personal data:
+Identity:
+- PERSON: first and last name
+- BIRTH_DATE: date or year of birth
+- BIRTH_PLACE: place of birth
+- ID_NUMBER: national ID number, e.g. the 11-digit Turkish ID number
+- MOTHER_MAIDEN_NAME: mother's maiden name
+- SIGNATURE: signature described in the text
+Contact and address:
+- ADDRESS: full or postal address
+- ZIP_CODE: postal code
+- PHONE: phone or mobile number
+- EMAIL: e-mail address
+- SOCIAL_HANDLE: social media account or user name
+Finance:
+- CREDIT_CARD: card number
+- IBAN: IBAN
+- BANK_ACCOUNT: account number other than an IBAN
+- TAX_NUMBER: tax number
+- SSN: social security number
+- FINANCIAL_DOC: invoice, receipt or statement number
+Official documents and numbers:
+- PASSPORT: passport number
+- DRIVER_LICENSE: driving licence number
+- LICENSE_PLATE: vehicle plate
+- STUDENT_EMPLOYEE_ID: student, employee or customer number
+- OTHER_ID: other identifiers (ticket or application number)
+Biometric, image and sound:
+- BIOMETRIC: fingerprint, face, iris, voice recognition, DNA
+- PHOTO: photo that identifies a person
+- VIDEO: video or camera recording
+- AUDIO: voice or phone recording
+Health and other special categories:
+- HEALTH: illness, disability, asthma, allergy, surgery, examination, report
+- GENETIC: genetic data, hereditary illness
+- SEX_LIFE: sexual life or orientation
+- CRIMINAL_CONVICTION: convictions and security measures
+- RACE_ETHNICITY: race or ethnic origin
+- RELIGION_SECT: religion, sect or other belief
+- POLITICAL_OPINION: political opinion
+- PHILOSOPHICAL_BELIEF: philosophical belief
+- UNION_ASSOC_MEMBERSHIP: membership of a union, association or foundation
+- CLOTHING: clothing that reveals a belief or affiliation
+Location and network:
+- IP_ADDRESS, MAC_ADDRESS, IMEI, GPS_COORDINATES
+- DEVICE_ID: device or advertising ID
+Demographics and preferences:
+- GENDER: gender
+- MARITAL_STATUS: married, single, divorced
+- FAMILY: spouse, children, parents, siblings
+- HOBBIES_PREFERENCES: hobbies and preferences
+- AFFILIATIONS: clubs, communities and groups
+Documents:
+- CV_RESUME: CV or application document
+- OFFICIAL_DOC: copy of an identity document
+- REPORT: complaint, performance or interview report
+- LETTER: letters and notices
 
+Text: {text}
 
+EXAMPLE: "She is registered as female" → GENDER: "female"
 
-Metin: {text}
-
-ÖNEMLİ: Metni dikkatli oku ve şu bilgileri bul:
-1. İsimler (PERSON)
-2. Cinsiyet bilgileri (GENDER): "kadın", "erkek"
-3. Aile durumu (MARITAL_STATUS): "evli", "eşi", "çocuk"
-4. Sağlık bilgileri (HEALTH): "astım", "hastalık", "sağlık"
-5. Biyometrik veriler (BIOMETRIC): "parmak izi", "fotoğraf", "ses", "video"
-6. Sosyal üyelikler (AFFILIATIONS): "sendika", "dernek", "vakıf"
-7. Hobiler (HOBBIES_PREFERENCES): "yüzme", "fotoğrafçılık"
-8. Belgeler (CV_RESUME, REPORT): "özgeçmiş", "rapor"
-
-ÖRNEK: "kadın olarak beyanlıdır" → GENDER: "kadın"
-
-Sadece JSON formatında yanıt ver, başka açıklama ekleme:"""
+Return only the JSON, without any explanation:"""
 
         response = requests.post(
             f"{OLLAMA_BASE_URL}/api/generate",
@@ -166,9 +140,6 @@ Sadece JSON formatında yanıt ver, başka açıklama ekleme:"""
             result = response.json()
             llm_response = result.get("response", "")
             
-            # Debug: Print raw LLM response
-            print(f"🔍 Raw LLM Response: {llm_response}")
-            print(f"🔍 Response length: {len(llm_response)}")
             
             # Extract JSON from LLM response
             try:
@@ -186,14 +157,12 @@ Sadece JSON formatında yanıt ver, başka açıklama ekleme:"""
             return parse_llm_response_manually(llm_response, text)
         else:
             print(f"❌ LLM API error: {response.status_code}")
-            print(f"❌ Response text: {response.text}")
-            return []
+            raise HTTPException(status_code=502, detail="The language model did not answer, the text was not masked")
             
-    except Exception as e:
+    except requests.RequestException as e:
+        # Never return the text as "masked" when the model could not be reached
         print(f"❌ Error calling LLM: {e}")
-        import traceback
-        traceback.print_exc()
-        return []
+        raise HTTPException(status_code=502, detail="The language model is not reachable, the text was not masked")
 
 def parse_llm_response_manually(response: str, original_text: str) -> List[Dict[str, Any]]:
     """Manually parse LLM response when JSON parsing fails"""
@@ -230,24 +199,27 @@ def mask_text(text: str, entities: List[Dict[str, Any]], masking_type: str) -> t
     masked_text = text
     masked_entities = []
     
-    # LLM'nin pozisyonları yanlış olabilir, bu yüzden metinde değeri arayıp gerçek pozisyonu buluyoruz
+    # The model can return wrong positions, so look the value up in the text and mask every occurrence.
+    # Longer values go first: "Jane Smith" must not be cut in two by "Jane".
     validated_entities = []
-    for entity in entities:
-        value = entity.get('value', '')
+    taken = [False] * len(text)
+    for entity in sorted(entities, key=lambda e: len(str(e.get('value') or '')), reverse=True):
+        value = str(entity.get('value') or '')
         if not value:
             continue
-            
-        # Metinde değeri bul
-        actual_start = text.find(value)
-        if actual_start != -1:
+        for match in re.finditer(re.escape(value), text):
+            start, end = match.span()
+            if any(taken[start:end]):
+                continue
+            taken[start:end] = [True] * (end - start)
             validated_entities.append({
-                'type': entity['type'],
+                'type': entity.get('type', 'OTHER'),
                 'value': value,
-                'start': actual_start,
-                'end': actual_start + len(value),
+                'start': start,
+                'end': end,
                 'confidence': entity.get('confidence', 0.9)
             })
-    
+
     # Sort entities by start position in reverse order to avoid index shifting
     entities_sorted = sorted(validated_entities, key=lambda x: x['start'], reverse=True)
 
@@ -334,6 +306,8 @@ async def mask_pii(request: TextRequest):
             status="success",
             model_used=request.model
         )
+    except HTTPException:
+        raise
     except Exception as e:
         raise HTTPException(status_code=500, detail=str(e))
 

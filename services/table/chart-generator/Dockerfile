@@ -2,7 +2,7 @@ FROM python:3.11-slim
 
 WORKDIR /app
 
-# Sistem paketlerini güncelle ve gerekli paketleri yükle
+# System packages for the chart export
 RUN apt-get update && apt-get install -y \
     curl \
     libglib2.0-0 \
@@ -12,18 +12,16 @@ RUN apt-get update && apt-get install -y \
     libgomp1 \
     && rm -rf /var/lib/apt/lists/*
 
-# Python bağımlılıklarını yükle
+# Install the Python packages
 COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
 
-# Uygulama dosyalarını kopyala
+# Copy the application
 COPY app.py .
 
-# Çıktı klasörünü oluştur
+# Create the output folder
 RUN mkdir -p /app/outputs
 
-# Port'u aç
 EXPOSE 8009
 
-# Uygulamayı çalıştır
 CMD ["python", "app.py"]

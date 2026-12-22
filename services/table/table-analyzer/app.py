@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """
-Table Analyzer Servisi
-Tablolardan metin yorumlaması üretimi (JSON, CSV, Excel desteği)
+Table Analyzer Service
+Describes tables in words and answers questions about them (JSON, CSV, Excel)
 """
 
 import os
@@ -17,10 +17,10 @@ import io
 import uuid
 from datetime import datetime
 
-# FastAPI uygulaması
+# FastAPI app
 app = FastAPI(
     title="Table Analyzer Service",
-    description="Tablolardan metin yorumlaması üreten servis",
+    description="Describes tables in words and answers questions about them",
     version="1.0.0"
 )
 
@@ -33,20 +33,20 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-# Ortam değişkenleri
+# Environment variables
 OLLAMA_BASE_URL = os.getenv("OLLAMA_BASE_URL", "http://127.0.0.1:11434")
 MODEL_NAME = os.getenv("MODEL_NAME", "gemma3:27b")
 PORT = int(os.getenv("PORT", 8010))
 
-# Session yönetimi için dosya tabanlı yaklaşım
+# Sessions are stored as files
 SESSIONS_DIR = "/app/sessions"
 
 def get_session_file(session_id):
-    """Session dosyasının yolunu döndür"""
-    return os.path.join(SESSIONS_DIR, f"{session_id}.json")
+    """Return the path of the session file"""
+    return os.path.join(SESSIONS_DIR, f"{os.path.basename(session_id)}.json")
 
 def create_session(table_data: List[Dict], table_info: Dict):
-    """Yeni session oluştur"""
+    """Create a new session"""
     session_id = str(uuid.uuid4())
     session_data = {
         "session_id": session_id,
@@ -63,7 +63,7 @@ def create_session(table_data: List[Dict], table_info: Dict):
     return session_id
 
 def get_session(session_id):
-    """Session verilerini al"""
+    """Read the session data"""
     try:
         with open(get_session_file(session_id), 'r') as f:
             return json.load(f)
@@ -71,7 +71,7 @@ def get_session(session_id):
         return None
 
 def update_session(session_id, question, answer):
-    """Session'a soru-cevap ekle"""
+    """Add a question and its answer to the session"""
     session_data = get_session(session_id)
     if session_data:
         session_data["questions"].append({
@@ -82,11 +82,11 @@ def update_session(session_id, question, answer):
         with open(get_session_file(session_id), 'w') as f:
             json.dump(session_data, f, ensure_ascii=False)
 
-# Pydantic modelleri
+# Pydantic models
 class TableAnalysisRequest(BaseModel):
     table_data: List[Dict[str, Any]]
     question: str = ""  # Optional question about the table
-    language: str = "turkish"  # turkish, english
+    language: str = "english"  # language of the detailed analysis
     output_format: str = "text"  # text, json, markdown
 
 class TableAnalysis(BaseModel):
@@ -110,7 +110,7 @@ class TableAnalysisResponse(BaseModel):
     answer: Optional[str] = None
     metadata: Dict[str, Any]
 
-# Session-based modeller
+# Session models
 class SessionCreateRequest(BaseModel):
     table_data: List[Dict[str, Any]]
 
@@ -131,76 +131,49 @@ class SessionQuestionResponse(BaseModel):
     answer: str
     metadata: Dict[str, Any]
 
-# IELTS Vocabulary Türkçe Çevirisi ve Çeşitlilik
-TURKISH_VOCABULARY = {
-    "trend_verbs": {
-        "increase": ["artış göstermek", "yükselmek", "artmak", "çıkmak", "yükselişe geçmek", "ilerlemek"],
-        "decrease": ["azalış göstermek", "düşmek", "azalmak", "gerilemek", "düşüşe geçmek", "kaybetmek"],
-        "stable": ["sabit kalmak", "değişmemek", "istikrarlı olmak", "durağan kalmak", "sabitlenmek"],
-        "fluctuate": ["dalgalanmak", "değişkenlik göstermek", "istikrarsız olmak", "sürekli değişmek"]
-    },
-    "intensity_adverbs": {
-        "dramatic": ["dramatik olarak", "çarpıcı şekilde", "gözle görülür biçimde", "belirgin şekilde"],
-        "significant": ["önemli ölçüde", "kayda değer şekilde", "dikkat çekici biçimde", "görünür şekilde"],
-        "moderate": ["orta düzeyde", "makul ölçüde", "ılımlı şekilde", "orta seviyede"],
-        "slight": ["hafifçe", "küçük ölçüde", "az miktarda", "minimal şekilde"]
-    },
-    "comparison_phrases": {
-        "highest": ["en yüksek", "maksimum", "tepe noktası", "zirve", "en üst seviye"],
-        "lowest": ["en düşük", "minimum", "dip noktası", "en alt seviye", "asgari"],
-        "similar": ["benzer", "yakın", "eşdeğer", "karşılaştırılabilir", "aynı düzeyde"],
-        "different": ["farklı", "ayrı", "değişik", "başka", "diğer"]
-    },
-    "time_expressions": {
-        "period": ["dönem", "süreç", "zaman dilimi", "periyot", "ara"],
-        "beginning": ["başlangıçta", "ilk olarak", "önce", "başta", "ilk dönemde"],
-        "end": ["sonunda", "nihayetinde", "son dönemde", "bitiminde", "tamamında"],
-        "throughout": ["boyunca", "süresince", "tüm dönemde", "genelinde", "sürekli"]
-    }
-}
-
 def call_ollama_for_analysis(table_data: List[Dict], language: str, question: str = "", conversation_history: List[Dict] = None):
-    """Ollama LLM'den tablo analizi al - Sohbet geçmişi ile"""
+    """Ask the language model about the table, with the conversation so far"""
     try:
-        # Tabloyu string'e çevir
+        # Table as text
         table_str = json.dumps(table_data, ensure_ascii=False, indent=2)
         
-        # Eğer question varsa, basit soru-cevap yap (sohbet geçmişi ile)
+        # With a question: a short answer that takes the conversation into account
         if question:
-            # Sohbet geçmişini prompt'a ekle
+            # Add the conversation to the prompt
             history_context = ""
             if conversation_history:
-                history_context = "\n\nÖnceki Sohbet Geçmişi:\n"
-                for item in conversation_history[-5:]:  # Son 5 sohbeti ekle
-                    history_context += f"Kullanıcı: {item['question']}\n"
-                    history_context += f"Asistan: {item['answer']}\n\n"
+                history_context = "\n\nConversation so far:\n"
+                for item in conversation_history[-5:]:  # last 5 questions
+                    history_context += f"User: {item['question']}\n"
+                    history_context += f"Assistant: {item['answer']}\n\n"
             
             prompt = f"""
-            Sen bir tablo analiz asistanısın. Sadece verilen tablo hakkında sorulara cevap verirsin.
-            
-            Tablo:
+            You are a table analysis assistant. You only answer questions about the table below.
+
+            Table:
             {table_str}
             {history_context}
-            Şimdiki Soru: {question}
-            
-            ÖNEMLİ KURALLAR:
-            
-            1. SORU KONTROLÜ:
-            - Eğer soru tablo verisiyle ALAKASIZ ise (örn: "Hava nasıl?", "Saat kaç?", "Türkiye'nin başkenti neresi?", genel sohbet, hayatla ilgili sorular vb.)
-            - Şu şekilde kibarca reddet: "Üzgünüm, ben sadece yüklenen tablo verilerini analiz edebiliyorum. Lütfen tablo ile ilgili bir soru sorun. Örneğin: toplam değerler, ortalamalar, trendler, karşılaştırmalar gibi."
-            
-            2. SORU TABLO İLE İLGİLİ İSE:
-            - Eğer kullanıcı "bunları listeler misin", "onları göster", "eşsiz değerleri listele" gibi önceki soruya atıfta bulunuyorsa, önceki sohbet geçmişindeki bağlamı kullan
-            - Kullanıcı "bunlar", "onlar", "bu değerler" gibi gönderim sözcükleri kullanıyorsa, önceki cevabınıza veya soruya bak
-            - Tutarlı ve bağlamsal cevap ver
-            - Kısa ve net cevap ver. Sadece cevabı yaz, başka açıklama ekleme.
-            
-            3. TABLO ODAKLI KAL:
-            - Sadece tablodaki verilere dayanarak cevap ver
-            - Tabloda olmayan bilgiler hakkında tahmin yapma veya genel bilgi verme
+            Current question: {question}
+
+            RULES:
+
+            1. CHECK THE QUESTION:
+            - If the question has nothing to do with the table (e.g. "How is the weather?", "What time is it?", small talk)
+            - decline politely: "Sorry, I can only analyse the uploaded table. Please ask a question about it, for example about totals, averages, trends or comparisons."
+
+            2. IF THE QUESTION IS ABOUT THE TABLE:
+            - When the user refers to an earlier question ("list them", "show those"), use the conversation so far
+            - Give an answer that is consistent with your earlier answers
+            - Be short and clear. Write only the answer.
+
+            3. STAY WITH THE TABLE:
+            - Use only the data in the table
+            - Do not guess and do not add general knowledge
+
+            Answer in the language of the question.
             """
         else:
-            # Detaylı analiz prompt'u oluştur
+            # Prompt for the detailed analysis
             prompt = create_detailed_analysis_prompt(table_str, language)
         
         url = f"{OLLAMA_BASE_URL}/api/generate"
@@ -221,11 +194,11 @@ def call_ollama_for_analysis(table_data: List[Dict], language: str, question: st
         result = response.json()
         llm_response = result.get("response", "")
         
-        # Eğer question varsa, direkt cevabı dön
+        # With a question, return the answer as it is
         if question:
             return llm_response.strip()
         
-        # JSON parse et (detaylı analiz için)
+        # Parse the JSON (detailed analysis)
         if "```json" in llm_response:
             json_start = llm_response.find("```json") + 7
             json_end = llm_response.find("```", json_start)
@@ -236,7 +209,7 @@ def call_ollama_for_analysis(table_data: List[Dict], language: str, question: st
         data = json.loads(json_str)
         
         return TableAnalysis(
-            title=data.get("title", "Detaylı Tablo Analizi"),
+            title=data.get("title", "Table Analysis"),
             executive_summary=data.get("executive_summary", ""),
             key_insights=data.get("key_insights", []),
             statistical_analysis=data.get("statistical_analysis", ""),
@@ -252,89 +225,83 @@ def call_ollama_for_analysis(table_data: List[Dict], language: str, question: st
         )
         
     except Exception as e:
-        print(f"❌ LLM analiz hatası: {e}")
-        # Fallback analiz
+        print(f"❌ LLM analysis error: {e}")
+        # Fallback analysis
         return create_fallback_analysis(table_data)
 
 def create_detailed_analysis_prompt(table_str: str, language: str) -> str:
-    """Detaylı analiz için prompt oluştur - Ufuk açıcı bilgilerle"""
-    vocab = TURKISH_VOCABULARY if language == "turkish" else {}
-    
+    """Prompt for the detailed analysis"""
     return f"""
-    Bu tabloyu derinlemesine analiz et ve kullanıcıya ufuk açıcı bilgiler sun. Sadece yüzeysel analiz değil, verilerin arkasındaki hikayeyi, gizli kalıpları, beklenmeyen ilişkileri ve stratejik fırsatları ortaya çıkar.
-    
-    Tablo Verisi:
+    Analyse this table in depth. Go beyond the surface: point out hidden patterns, unexpected relations and opportunities in the data.
+
+    Table:
     {table_str}
-    
-    Analiz yaparken şu unsurları kullan:
-    - Trend fiilleri: {', '.join(vocab.get('trend_verbs', {}).get('increase', []))} gibi
-    - Yoğunluk zarfları: {', '.join(vocab.get('intensity_adverbs', {}).get('significant', []))} gibi
-    - Karşılaştırma ifadeleri: {', '.join(vocab.get('comparison_phrases', {}).get('highest', []))} gibi
-    - Zaman ifadeleri: {', '.join(vocab.get('time_expressions', {}).get('period', []))} gibi
-    
-    JSON formatında yanıt ver:
+
+    Write all texts in {language}.
+
+    Answer in JSON:
     {{
-        "title": "Çarpıcı ve dikkat çekici başlık",
-        "executive_summary": "Yönetici özeti - 3-4 cümle ile ana bulgular",
-        "key_insights": ["Gizli kalıp 1", "Beklenmeyen bulgu 2", "Stratejik fırsat 3", "Risk sinyali 4"],
-        "statistical_analysis": "İstatistiksel analiz - ortalama, standart sapma, varyans, korelasyonlar",
-        "trend_analysis": "Trend analizi - mevsimsellik, döngüsel kalıplar, yapısal değişimler",
-        "comparative_analysis": "Karşılaştırmalı analiz - performans farkları, rekabet analizi",
-        "correlation_analysis": "Korelasyon analizi - değişkenler arası ilişkiler, nedensellik",
-        "anomaly_detection": "Anomali tespiti - aykırı değerler, beklenmeyen değişimler",
-        "business_implications": "İş etkileri - operasyonel, finansal, stratejik sonuçlar",
-        "strategic_recommendations": ["Aksiyon önerisi 1", "Stratejik öneri 2", "Risk yönetimi 3"],
-        "risk_assessment": "Risk değerlendirmesi - potansiyel tehditler, fırsatlar",
-        "future_projection": "Gelecek projeksiyonu - trend devamı, senaryo analizi",
-        "detailed_analysis": "Detaylı analiz - tüm bulguların derinlemesine açıklaması"
+        "title": "A clear title",
+        "executive_summary": "Main findings in 3-4 sentences",
+        "key_insights": ["Hidden pattern 1", "Unexpected finding 2", "Opportunity 3", "Risk signal 4"],
+        "statistical_analysis": "Mean, standard deviation, variance, correlations",
+        "trend_analysis": "Seasonality, cycles, structural changes",
+        "comparative_analysis": "Differences between groups",
+        "correlation_analysis": "Relations between the variables",
+        "anomaly_detection": "Outliers and unexpected changes",
+        "business_implications": "Operational, financial and strategic effects",
+        "strategic_recommendations": ["Action 1", "Recommendation 2", "Risk measure 3"],
+        "risk_assessment": "Possible threats and opportunities",
+        "future_projection": "How the trend could continue, scenarios",
+        "detailed_analysis": "Detailed explanation of all findings"
     }}
     """
 
 
 def create_fallback_analysis(table_data: List[Dict]) -> TableAnalysis:
-    """LLM başarısız olursa basit analiz oluştur"""
+    """Simple analysis for when the language model fails"""
     df = pd.DataFrame(table_data)
     
     return TableAnalysis(
-        title="Detaylı Tablo Analizi",
-        executive_summary=f"Tablo {len(table_data)} satır ve {len(df.columns)} sütun içeriyor.",
+        title="Table Analysis",
+        executive_summary=f"The table has {len(table_data)} rows and {len(df.columns)} columns.",
         key_insights=[
-            f"Toplam {len(table_data)} veri noktası",
-            f"{len(df.columns)} farklı sütun",
-            "Veri analizi tamamlandı"
+            f"{len(table_data)} data points",
+            f"{len(df.columns)} columns",
+            "The language model did not return an analysis"
         ],
-        statistical_analysis="İstatistiksel analiz yapılamadı",
-        trend_analysis="Trend analizi yapılamadı",
-        comparative_analysis="Karşılaştırmalı analiz yapılamadı",
-        correlation_analysis="Korelasyon analizi yapılamadı",
-        anomaly_detection="Anomali tespiti yapılamadı",
-        business_implications="İş etkileri değerlendirilemedi",
-        strategic_recommendations=["Daha detaylı analiz önerilir"],
-        risk_assessment="Risk değerlendirmesi yapılamadı",
-        future_projection="Gelecek projeksiyonu yapılamadı",
-        detailed_analysis="Basit analiz tamamlandı."
+        statistical_analysis="Not available",
+        trend_analysis="Not available",
+        comparative_analysis="Not available",
+        correlation_analysis="Not available",
+        anomaly_detection="Not available",
+        business_implications="Not available",
+        strategic_recommendations=[],
+        risk_assessment="Not available",
+        future_projection="Not available",
+        detailed_analysis="Not available"
     )
 
 def parse_csv_file(file_content: bytes) -> List[Dict]:
-    """CSV dosyasını parse et"""
+    """Parse a CSV file"""
     try:
         df = pd.read_csv(io.StringIO(file_content.decode('utf-8')))
         return df.to_dict('records')
     except Exception as e:
-        raise HTTPException(status_code=400, detail=f"CSV parse hatası: {str(e)}")
+        raise HTTPException(status_code=400, detail=f"CSV parse error: {str(e)}")
 
 def parse_excel_file(file_content: bytes, sheet_name: str = None) -> List[Dict]:
-    """Excel dosyasını parse et"""
+    """Parse an Excel file"""
     try:
-        df = pd.read_excel(io.BytesIO(file_content), sheet_name=sheet_name)
+        df = pd.read_excel(io.BytesIO(file_content), sheet_name=sheet_name or 0)  # first sheet by default
         return df.to_dict('records')
     except Exception as e:
-        raise HTTPException(status_code=400, detail=f"Excel parse hatası: {str(e)}")
+        raise HTTPException(status_code=400, detail=f"Excel parse error: {str(e)}")
 
 # API Endpoints
 @app.get("/health")
 async def health_check():
-    """Sağlık kontrolü"""
+    """Health check"""
     try:
         response = requests.get(f"{OLLAMA_BASE_URL}/api/tags", timeout=5)
         ollama_status = "healthy" if response.status_code == 200 else "unhealthy"
@@ -350,16 +317,16 @@ async def health_check():
 
 @app.post("/analyze-table", response_model=TableAnalysisResponse)
 async def analyze_table(request: TableAnalysisRequest):
-    """JSON tablosundan detaylı analiz üret"""
+    """Create a detailed analysis from a JSON table"""
     try:
         if not request.table_data:
-            raise HTTPException(status_code=400, detail="Tablo verisi boş olamaz")
+            raise HTTPException(status_code=400, detail="The table is empty")
         
-        print(f"📊 Tablo analizi yapılıyor...")
+        print("📊 Analysing the table...")
         
         start_time = time.time()
         
-        # LLM ile analiz (question varsa soru-cevap, yoksa detaylı analiz)
+        # With a question: short answer; without: detailed analysis
         result = call_ollama_for_analysis(
             request.table_data, 
             request.language,
@@ -368,7 +335,7 @@ async def analyze_table(request: TableAnalysisRequest):
         
         processing_time = time.time() - start_time
         
-        # Question varsa basit cevap dön
+        # Answer to a question
         if request.question:
             return TableAnalysisResponse(
                 success=True,
@@ -383,7 +350,7 @@ async def analyze_table(request: TableAnalysisRequest):
                 }
             )
         
-        # Detaylı analiz dön
+        # Detailed analysis
         return TableAnalysisResponse(
             success=True,
             analysis=result,
@@ -399,24 +366,24 @@ async def analyze_table(request: TableAnalysisRequest):
     except HTTPException:
         raise
     except Exception as e:
-        print(f"❌ Tablo analiz hatası: {e}")
+        print(f"❌ Table analysis error: {e}")
         raise HTTPException(status_code=500, detail=str(e))
 
 @app.post("/upload-csv-and-analyze", response_model=TableAnalysisResponse)
 async def upload_csv_and_analyze(
     file: UploadFile = File(...),
-    language: str = Form("turkish"),
+    language: str = Form("english"),
     output_format: str = Form("text")
 ):
-    """CSV dosyası yükle ve detaylı analiz et"""
+    """Upload a CSV file and analyse it"""
     try:
         if not file.filename.endswith('.csv'):
-            raise HTTPException(status_code=400, detail="Sadece CSV dosyaları desteklenir")
+            raise HTTPException(status_code=400, detail="Only CSV files are supported")
         
         file_content = await file.read()
         table_data = parse_csv_file(file_content)
         
-        # JSON endpoint'ini çağır
+        # Continue with the JSON endpoint
         request = TableAnalysisRequest(
             table_data=table_data,
             language=language,
@@ -428,25 +395,25 @@ async def upload_csv_and_analyze(
     except HTTPException:
         raise
     except Exception as e:
-        print(f"❌ CSV upload hatası: {e}")
+        print(f"❌ CSV upload error: {e}")
         raise HTTPException(status_code=500, detail=str(e))
 
 @app.post("/upload-excel-and-analyze", response_model=TableAnalysisResponse)
 async def upload_excel_and_analyze(
     file: UploadFile = File(...),
     sheet_name: str = Form(None),
-    language: str = Form("turkish"),
+    language: str = Form("english"),
     output_format: str = Form("text")
 ):
-    """Excel dosyası yükle ve detaylı analiz et"""
+    """Upload an Excel file and analyse it"""
     try:
         if not file.filename.endswith(('.xlsx', '.xls')):
-            raise HTTPException(status_code=400, detail="Sadece Excel dosyaları desteklenir")
+            raise HTTPException(status_code=400, detail="Only Excel files are supported")
         
         file_content = await file.read()
         table_data = parse_excel_file(file_content, sheet_name)
         
-        # JSON endpoint'ini çağır
+        # Continue with the JSON endpoint
         request = TableAnalysisRequest(
             table_data=table_data,
             language=language,
@@ -458,31 +425,31 @@ async def upload_excel_and_analyze(
     except HTTPException:
         raise
     except Exception as e:
-        print(f"❌ Excel upload hatası: {e}")
+        print(f"❌ Excel upload error: {e}")
         raise HTTPException(status_code=500, detail=str(e))
 
 # Session-based endpoints
 @app.post("/create-session", response_model=SessionResponse)
 async def create_session_endpoint(request: SessionCreateRequest):
-    """Tablo verisi ile yeni session oluştur"""
+    """Create a new session with a table"""
     try:
         if not request.table_data:
-            raise HTTPException(status_code=400, detail="Tablo verisi boş olamaz")
+            raise HTTPException(status_code=400, detail="The table is empty")
         
-        # Tablo bilgilerini hazırla
+        # Table information
         table_info = {
             "rows": len(request.table_data),
             "columns": list(request.table_data[0].keys()) if request.table_data else [],
             "created_at": datetime.now().isoformat()
         }
         
-        # Session oluştur
+        # Create the session
         session_id = create_session(request.table_data, table_info)
         
         return SessionResponse(
             success=True,
             session_id=session_id,
-            message="Session başarıyla oluşturuldu",
+            message="Session created",
             metadata={
                 "table_rows": table_info["rows"],
                 "table_columns": len(table_info["columns"]),
@@ -495,29 +462,29 @@ async def create_session_endpoint(request: SessionCreateRequest):
 
 @app.post("/ask-question", response_model=SessionQuestionResponse)
 async def ask_question(request: SessionQuestionRequest):
-    """Session'daki tablo hakkında soru sor - Sohbet geçmişi ile context"""
+    """Ask a question about the table of the session, with the conversation so far"""
     try:
         if not request.session_id or not request.question:
-            raise HTTPException(status_code=400, detail="Session ID ve soru gerekli")
+            raise HTTPException(status_code=400, detail="Session ID and question are required")
         
-        # Session'ı al
+        # Read the session
         session_data = get_session(request.session_id)
         if not session_data:
-            raise HTTPException(status_code=404, detail="Session bulunamadı")
+            raise HTTPException(status_code=404, detail="Session not found")
         
         table_data = session_data.get("table_data", [])
         if not table_data:
-            raise HTTPException(status_code=400, detail="Session'da tablo verisi yok")
+            raise HTTPException(status_code=400, detail="The session has no table")
         
-        # Önceki sohbet geçmişini al
+        # Conversation so far
         conversation_history = session_data.get("questions", [])
         
-        # LLM'den cevap al (sohbet geçmişi ile)
+        # Ask the language model
         start_time = time.time()
-        answer = call_ollama_for_analysis(table_data, "turkish", request.question, conversation_history)
+        answer = call_ollama_for_analysis(table_data, "english", request.question, conversation_history)
         processing_time = time.time() - start_time
         
-        # Session'a soru-cevap ekle
+        # Add the question and answer to the session
         update_session(request.session_id, request.question, answer)
         
         return SessionQuestionResponse(
@@ -539,10 +506,10 @@ async def ask_question(request: SessionQuestionRequest):
 
 @app.get("/session-status")
 async def session_status(session_id: str):
-    """Session durumunu kontrol et"""
+    """Check the state of the session"""
     try:
         if not session_id:
-            raise HTTPException(status_code=400, detail="Session ID gerekli")
+            raise HTTPException(status_code=400, detail="Session ID is required")
         
         session_data = get_session(session_id)
         if not session_data:
@@ -550,7 +517,7 @@ async def session_status(session_id: str):
                 "success": False,
                 "session_id": session_id,
                 "has_table": False,
-                "message": "Session bulunamadı"
+                "message": "Session not found"
             }
         
         return {
@@ -560,7 +527,7 @@ async def session_status(session_id: str):
             "table_info": session_data.get("table_info", {}),
             "questions_count": len(session_data.get("questions", [])),
             "created_at": session_data.get("created_at"),
-            "message": "Session aktif"
+            "message": "Session is active"
         }
         
     except Exception as e:
@@ -568,14 +535,14 @@ async def session_status(session_id: str):
 
 @app.get("/session-history")
 async def session_history(session_id: str):
-    """Session geçmişini getir"""
+    """Return the history of the session"""
     try:
         if not session_id:
-            raise HTTPException(status_code=400, detail="Session ID gerekli")
+            raise HTTPException(status_code=400, detail="Session ID is required")
         
         session_data = get_session(session_id)
         if not session_data:
-            raise HTTPException(status_code=404, detail="Session bulunamadı")
+            raise HTTPException(status_code=404, detail="Session not found")
         
         return {
             "success": True,
@@ -590,10 +557,10 @@ async def session_history(session_id: str):
 
 @app.post("/clear-session")
 async def clear_session(session_id: str):
-    """Session'ı temizle"""
+    """Clear the session"""
     try:
         if not session_id:
-            raise HTTPException(status_code=400, detail="Session ID gerekli")
+            raise HTTPException(status_code=400, detail="Session ID is required")
         
         session_file = get_session_file(session_id)
         if os.path.exists(session_file):
@@ -601,13 +568,13 @@ async def clear_session(session_id: str):
             return {
                 "success": True,
                 "session_id": session_id,
-                "message": "Session başarıyla temizlendi"
+                "message": "Session cleared"
             }
         else:
             return {
                 "success": False,
                 "session_id": session_id,
-                "message": "Session zaten mevcut değil"
+                "message": "Session does not exist"
             }
         
     except Exception as e:
@@ -615,13 +582,13 @@ async def clear_session(session_id: str):
 
 @app.get("/")
 async def root():
-    """Ana sayfa"""
+    """Service information"""
     return {
         "service": "Table Analyzer Service",
         "version": "1.0.0",
         "supported_formats": ["json", "csv", "excel"],
         "analysis_type": "detailed",
-        "languages": ["turkish", "english"],
+        "languages": "any language the model supports",
         "endpoints": {
             "analyze_table": "POST /analyze-table",
             "upload_csv": "POST /upload-csv-and-analyze", 

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """
-Bilgi Kartları Servisi
-Kullanıcının girdiği metinleri analiz ederek bilgi kartları üretir.
+Info Cards Service
+Turns a text into short question and answer cards.
 """
 
 import os
@@ -14,10 +14,10 @@ from pydantic import BaseModel
 import requests
 import time
 
-# FastAPI uygulaması
+# FastAPI app
 app = FastAPI(
-    title="Bilgi Kartları Servisi",
-    description="Metin analizi ile bilgi kartları üretimi",
+    title="Info Cards Service",
+    description="Creates info cards from a text",
     version="1.0.0"
 )
 
@@ -30,12 +30,12 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-# Ortam değişkenleri
+# Environment variables
 OLLAMA_BASE_URL = os.getenv("OLLAMA_BASE_URL", "http://127.0.0.1:11434")
 MODEL_NAME = os.getenv("MODEL_NAME", "gemma3:27b")
 PORT = int(os.getenv("PORT", 8008))
 
-# Pydantic modelleri
+# Pydantic models
 class CardRequest(BaseModel):
     text: str
     num_cards: int = 5
@@ -51,9 +51,9 @@ class CardResponse(BaseModel):
     cards: List[Card]
     metadata: Dict[str, Any]
 
-# Ollama çağrı fonksiyonu
+# Ollama call
 def call_ollama_for_cards(prompt: str) -> str:
-    """Ollama LLM'den kart üretimi için çağrı yap"""
+    """Ask the language model for the cards"""
     try:
         url = f"{OLLAMA_BASE_URL}/api/generate"
         payload = {
@@ -74,36 +74,37 @@ def call_ollama_for_cards(prompt: str) -> str:
         return result.get("response", "")
         
     except Exception as e:
-        print(f"❌ Ollama çağrı hatası: {e}")
-        raise HTTPException(status_code=500, detail=f"LLM çağrı hatası: {str(e)}")
+        print(f"❌ Ollama error: {e}")
+        raise HTTPException(status_code=500, detail=f"LLM error: {str(e)}")
 
 def generate_cards_content(text: str, num_cards: int) -> List[Card]:
-    """Metinden bilgi kartları üret"""
+    """Create info cards from a text"""
     
     prompt = f"""
-    Verilen metni analiz et ve {num_cards} adet bilgi kartı oluştur.
-    
-    Metin: {text}
-    
-    Her kart için:
-    1. Bir başlık/soru oluştur (title) - Kısa ve öz, 1 cümle
-    2. Kısa açıklama/cevap yaz (content) - MAKSIMUM 2-3 KISA CÜMLE (50-60 kelime)
-    3. Flashcard formatında düşün: Önde soru, arkada kısa cevap
-    4. Anlaşılır ve öz olsun, gereksiz detay verme
-    
-    JSON formatında döndür:
+    Analyse the text and create {num_cards} info cards.
+
+    Text: {text}
+
+    For each card:
+    1. Write a title or question (title): short, one sentence
+    2. Write a short explanation or answer (content): AT MOST 2-3 SHORT SENTENCES (50-60 words)
+    3. Think of a flashcard: the question on the front, a short answer on the back
+    4. Keep it clear and leave out unnecessary detail
+    5. Write in the language of the text
+
+    Return JSON:
     {{
         "cards": [
             {{
                 "id": 1,
-                "title": "Yapay zeka nedir?",
-                "content": "Yapay zeka, bilgisayar sistemlerinin insan benzeri düşünme ve öğrenme yeteneklerini taklit etmesidir.",
+                "title": "What is artificial intelligence?",
+                "content": "Artificial intelligence lets computer systems imitate human thinking and learning.",
                 "type": "question_answer"
             }}
         ]
     }}
-    
-    Sadece JSON döndür, başka açıklama ekleme.
+
+    Return only the JSON, without any explanation.
     """
     
     start_time = time.time()
@@ -111,7 +112,7 @@ def generate_cards_content(text: str, num_cards: int) -> List[Card]:
     processing_time = time.time() - start_time
     
     try:
-        # JSON parse et
+        # Parse the JSON
         if "```json" in response:
             json_start = response.find("```json") + 7
             json_end = response.find("```", json_start)
@@ -122,12 +123,12 @@ def generate_cards_content(text: str, num_cards: int) -> List[Card]:
         data = json.loads(json_str)
         cards_data = data.get("cards", [])
         
-        # Card objelerine dönüştür
+        # Turn the data into Card objects
         cards = []
         for i, card_data in enumerate(cards_data[:num_cards], 1):
             card = Card(
                 id=i,
-                title=card_data.get("title", f"Kart {i}"),
+                title=card_data.get("title", f"Card {i}"),
                 content=card_data.get("content", ""),
                 type=card_data.get("type", "definition")
             )
@@ -136,16 +137,16 @@ def generate_cards_content(text: str, num_cards: int) -> List[Card]:
         return cards, processing_time
         
     except json.JSONDecodeError as e:
-        print(f"❌ JSON parse hatası: {e}")
+        print(f"❌ JSON parse error: {e}")
         print(f"LLM Response: {response}")
         
-        # Fallback: Basit kartlar oluştur
+        # Fallback: placeholder cards
         cards = []
         for i in range(1, min(num_cards + 1, 6)):
             card = Card(
                 id=i,
-                title=f"Bilgi Kartı {i}",
-                content=f"Metin analizi tamamlandı.",
+                title=f"Info Card {i}",
+                content="The model did not return a valid card.",
                 type="definition"
             )
             cards.append(card)
@@ -155,9 +156,9 @@ def generate_cards_content(text: str, num_cards: int) -> List[Card]:
 # API Endpoints
 @app.get("/health")
 async def health_check():
-    """Sağlık kontrolü"""
+    """Health check"""
     try:
-        # Ollama bağlantısını test et
+        # Test the Ollama connection
         response = requests.get(f"{OLLAMA_BASE_URL}/api/tags", timeout=5)
         ollama_status = "healthy" if response.status_code == 200 else "unhealthy"
     except:
@@ -172,15 +173,15 @@ async def health_check():
 
 @app.post("/generate-cards", response_model=CardResponse)
 async def generate_cards(request: CardRequest):
-    """Bilgi kartları üret"""
+    """Create info cards"""
     try:
         if not request.text.strip():
-            raise HTTPException(status_code=400, detail="Metin boş olamaz")
+            raise HTTPException(status_code=400, detail="The text is empty")
         
         if request.num_cards < 1 or request.num_cards > 20:
-            raise HTTPException(status_code=400, detail="Kart sayısı 1-20 arasında olmalı")
+            raise HTTPException(status_code=400, detail="The number of cards must be between 1 and 20")
         
-        print(f"🎯 Bilgi kartları üretiliyor: {request.num_cards} adet")
+        print(f"🎯 Creating {request.num_cards} info cards")
         
         cards, processing_time = generate_cards_content(request.text, request.num_cards)
         
@@ -198,14 +199,14 @@ async def generate_cards(request: CardRequest):
     except HTTPException:
         raise
     except Exception as e:
-        print(f"❌ Kart üretim hatası: {e}")
+        print(f"❌ Card generation error: {e}")
         raise HTTPException(status_code=500, detail=str(e))
 
 @app.get("/")
 async def root():
-    """Ana sayfa"""
+    """Service information"""
     return {
-        "service": "Bilgi Kartları Servisi",
+        "service": "Info Cards Service",
         "version": "1.0.0",
         "endpoints": {
             "generate_cards": "POST /generate-cards",

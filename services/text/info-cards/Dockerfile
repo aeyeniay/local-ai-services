@@ -2,20 +2,18 @@ FROM python:3.11-slim
 
 WORKDIR /app
 
-# Sistem paketlerini güncelle
+# System packages
 RUN apt-get update && apt-get install -y \
     curl \
     && rm -rf /var/lib/apt/lists/*
 
-# Python bağımlılıklarını yükle
+# Install the Python packages
 COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
 
-# Uygulama dosyalarını kopyala
+# Copy the application
 COPY app.py .
 
-# Port'u aç
 EXPOSE 8008
 
-# Uygulamayı çalıştır
 CMD ["python", "app.py"]

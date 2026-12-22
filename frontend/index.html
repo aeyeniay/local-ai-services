@@ -1,17 +1,17 @@
 <!DOCTYPE html>
-<html lang="tr">
+<html lang="en">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>AI Hub - Yapay Zeka Servisleri</title>
+    <title>Local AI Services</title>
     <link rel="stylesheet" href="css/style.css">
 </head>
 <body>
     <!-- Header -->
     <header class="header">
         <div class="container">
-            <h1 class="logo">🤖 AI Hub</h1>
-            <p class="tagline">Yapay Zeka Servisleri</p>
+            <h1 class="logo">🤖 Local AI Services</h1>
+            <p class="tagline">Image, text and table tools on local models</p>
         </div>
     </header>
 
@@ -20,56 +20,56 @@
         <!-- Sidebar Menu -->
         <aside class="sidebar">
             <nav class="menu">
-                <h3 class="menu-title">📋 Servisler</h3>
+                <h3 class="menu-title">📋 Services</h3>
                 
-                <!-- Görsel Servisleri -->
+                <!-- Image services -->
                 <div class="menu-section">
-                    <h4 class="section-title">🎨 Görsel İşleme</h4>
+                    <h4 class="section-title">🎨 Images</h4>
                     <button class="menu-item active" data-module="detect">
                         <span class="icon">🔍</span>
-                        <span class="text">Nesne Tespiti</span>
+                        <span class="text">Object Detection</span>
                     </button>
                     <button class="menu-item" data-module="vqa">
                         <span class="icon">💬</span>
-                        <span class="text">Görsel Soru-Cevap</span>
+                        <span class="text">Ask About an Image</span>
                     </button>
                     <button class="menu-item" data-module="imggen">
                         <span class="icon">🎨</span>
-                        <span class="text">Görsel Üretimi</span>
+                        <span class="text">Image Generation</span>
                     </button>
                 </div>
 
-                <!-- Metin Servisleri -->
+                <!-- Text services -->
                 <div class="menu-section">
-                    <h4 class="section-title">📝 Metin İşleme</h4>
+                    <h4 class="section-title">📝 Text</h4>
                     <button class="menu-item" data-module="pii-masking">
                         <span class="icon">🔒</span>
-                        <span class="text">Kişisel Veri Maskeleme</span>
+                        <span class="text">Personal Data Masking</span>
                     </button>
                     <button class="menu-item" data-module="quiz">
                         <span class="icon">❓</span>
-                        <span class="text">Quiz Oluşturma</span>
+                        <span class="text">Quiz Generator</span>
                     </button>
                     <button class="menu-item" data-module="template">
                         <span class="icon">📄</span>
-                        <span class="text">Belge Oluşturma</span>
+                        <span class="text">Document Generator</span>
                     </button>
                     <button class="menu-item" data-module="infocards">
                         <span class="icon">🃏</span>
-                        <span class="text">Bilgi Kartları</span>
+                        <span class="text">Info Cards</span>
                     </button>
                 </div>
 
-                <!-- Tablo Servisleri -->
+                <!-- Table services -->
                 <div class="menu-section">
-                    <h4 class="section-title">📊 Tablo İşleme</h4>
+                    <h4 class="section-title">📊 Tables</h4>
                     <button class="menu-item" data-module="chart">
                         <span class="icon">📈</span>
-                        <span class="text">Tablodan Grafik Üretimi</span>
+                        <span class="text">Charts from a Table</span>
                     </button>
                     <button class="menu-item" data-module="table">
                         <span class="icon">📋</span>
-                        <span class="text">Tablo Analizi</span>
+                        <span class="text">Table Analysis</span>
                     </button>
                 </div>
             </nav>
@@ -78,22 +78,22 @@
         <!-- Content Area -->
         <main class="content">
             <div id="module-container">
-                <!-- Modüller buraya yüklenecek -->
+                <!-- Modules are loaded here -->
             </div>
         </main>
     </div>
 
     <!-- Scripts -->
-    <script src="js/app.js?v=3.1"></script>
-    <script type="module" src="js/modules/detect.js?v=3.1"></script>
-    <script type="module" src="js/modules/vqa.js?v=3.1"></script>
-    <script type="module" src="js/modules/imggen.js?v=3.1"></script>
-    <script type="module" src="js/modules/pii-masking.js?v=3.1"></script>
-    <script type="module" src="js/modules/quiz.js?v=3.1"></script>
-    <script type="module" src="js/modules/template.js?v=3.1"></script>
-    <script type="module" src="js/modules/infocards.js?v=3.1"></script>
-    <script type="module" src="js/modules/chart.js?v=3.1"></script>
-    <script type="module" src="js/modules/table.js?v=3.1"></script>
+    <script src="js/app.js?v=4.0"></script>
+    <script type="module" src="js/modules/detect.js?v=4.0"></script>
+    <script type="module" src="js/modules/vqa.js?v=4.0"></script>
+    <script type="module" src="js/modules/imggen.js?v=4.0"></script>
+    <script type="module" src="js/modules/pii-masking.js?v=4.0"></script>
+    <script type="module" src="js/modules/quiz.js?v=4.0"></script>
+    <script type="module" src="js/modules/template.js?v=4.0"></script>
+    <script type="module" src="js/modules/infocards.js?v=4.0"></script>
+    <script type="module" src="js/modules/chart.js?v=4.0"></script>
+    <script type="module" src="js/modules/table.js?v=4.0"></script>
 </body>
 </html>
 

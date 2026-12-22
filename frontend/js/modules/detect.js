@@ -14,26 +14,26 @@ export default class DetectModule {
     render() {
         this.container.innerHTML = `
             <div class="module-header">
-                <h2 class="module-title">🔍 Nesne Tespiti</h2>
+                <h2 class="module-title">🔍 Object Detection</h2>
                 <p class="module-description">
-                    Görsellerdeki nesneleri otomatik olarak tespit eder ve Türkçe açıklamalar sunar.
-                    Gemma3:27b modeli kullanılarak gelişmiş yapay zeka ile analiz yapar.
+                    Finds the objects in an image and describes them.
+                    Uses the Gemma3:27b model.
                 </p>
             </div>
 
             <!-- Upload Section -->
             <div class="upload-section" id="uploadSection">
                 <div class="upload-icon">📤</div>
-                <h3 class="upload-title">Görsel Yükle</h3>
+                <h3 class="upload-title">Upload an Image</h3>
                 <p class="upload-subtitle">
-                    Dosyayı buraya sürükleyin veya tıklayarak seçin
+                    Drag a file here or click to choose one
                     <br>
-                    <small>Desteklenen formatlar: JPG, PNG, WEBP</small>
+                    <small>Supported formats: JPG, PNG, WEBP</small>
                 </p>
                 <input type="file" id="fileInput" class="file-input" accept="image/*">
                 <button class="btn btn-primary" id="selectFileBtn">
                     <span>📁</span>
-                    <span>Dosya Seç</span>
+                    <span>Choose File</span>
                 </button>
             </div>
 
@@ -47,8 +47,8 @@ export default class DetectModule {
                 <div class="controls">
                     <div class="control-group">
                 <label class="control-label">
-                    Güven Eşiği
-                    <span class="slider-value" id="confidenceValue">%30</span>
+                    Confidence threshold
+                    <span class="slider-value" id="confidenceValue">30%</span>
                 </label>
                         <input 
                             type="range" 
@@ -60,17 +60,17 @@ export default class DetectModule {
                             value="0.3"
                         >
                         <small style="color: var(--text-secondary); font-size: 0.75rem;">
-                            Düşük değer daha fazla nesne tespit eder
+                            A lower value shows more objects
                         </small>
                     </div>
                     <div style="display: flex; gap: 0.5rem;">
                         <button class="btn btn-primary" id="analyzeBtn">
                             <span>🔍</span>
-                            <span>Analiz Et</span>
+                            <span>Analyse</span>
                         </button>
                         <button class="btn btn-secondary" id="clearBtn">
                             <span>🗑️</span>
-                            <span>Temizle</span>
+                            <span>Clear</span>
                         </button>
                     </div>
                 </div>
@@ -79,8 +79,8 @@ export default class DetectModule {
             <!-- Results Section -->
             <div class="results-section" id="resultsSection" style="display: none;">
                 <div class="results-header">
-                    <h3 class="results-title">📊 Tespit Edilen Nesneler</h3>
-                    <span class="results-count" id="resultsCount">0 nesne bulundu</span>
+                    <h3 class="results-title">📊 Detected Objects</h3>
+                    <span class="results-count" id="resultsCount">0 objects found</span>
                 </div>
                 <div class="results-grid" id="resultsGrid">
                     <!-- Results will be inserted here -->
@@ -160,7 +160,7 @@ export default class DetectModule {
     
     async analyzeImage() {
         if (!this.selectedFile) {
-            alert('Lütfen önce bir görsel seçin');
+            alert('Please choose an image first');
             return;
         }
         
@@ -173,7 +173,7 @@ export default class DetectModule {
             analyzeBtn.disabled = true;
             analyzeBtn.innerHTML = `
                 <div class="spinner" style="width: 16px; height: 16px; border-width: 2px; margin: 0;"></div>
-                <span>Analiz ediliyor...</span>
+                <span>Analysing...</span>
             `;
             
             // Prepare form data
@@ -201,10 +201,10 @@ export default class DetectModule {
             resultsSection.style.display = 'block';
             resultsGrid.innerHTML = `
                 <div class="error-message" style="grid-column: 1 / -1;">
-                    <strong>⚠️ Analiz Hatası</strong>
+                    <strong>⚠️ Analysis Error</strong>
                     <p>${error.message}</p>
                     <p style="font-size: 0.875rem; margin-top: 0.5rem;">
-                        Servisin çalıştığından emin olun: <code>curl http://localhost:8003/health</code>
+                        Check that the service is running: <code>curl http://localhost:8003/health</code>
                     </p>
                 </div>
             `;
@@ -213,7 +213,7 @@ export default class DetectModule {
             analyzeBtn.disabled = false;
             analyzeBtn.innerHTML = `
                 <span>🔍</span>
-                <span>Analiz Et</span>
+                <span>Analyse</span>
             `;
         }
     }
@@ -226,11 +226,11 @@ export default class DetectModule {
         resultsSection.style.display = 'block';
         
         if (!data.objects || data.objects.length === 0) {
-            resultsCount.textContent = '0 nesne bulundu';
+            resultsCount.textContent = '0 objects found';
             resultsGrid.innerHTML = `
                 <div style="grid-column: 1 / -1; text-align: center; padding: 2rem; color: var(--text-secondary);">
-                    <p style="font-size: 1.125rem; margin-bottom: 0.5rem;">🔍 Nesne bulunamadı</p>
-                    <p style="font-size: 0.875rem;">Güven eşiğini düşürmeyi deneyin</p>
+                    <p style="font-size: 1.125rem; margin-bottom: 0.5rem;">🔍 No objects found</p>
+                    <p style="font-size: 0.875rem;">Try a lower confidence threshold</p>
                 </div>
             `;
             return;
@@ -240,13 +240,13 @@ export default class DetectModule {
         const confidenceThreshold = this.confidence * 100;
         const filteredObjects = data.objects.filter(obj => obj.confidence >= confidenceThreshold);
         
-        resultsCount.textContent = `${filteredObjects.length} nesne bulundu (toplam ${data.total_objects})`;
+        resultsCount.textContent = `${filteredObjects.length} objects found (${data.total_objects} in total)`;
         
         if (filteredObjects.length === 0) {
             resultsGrid.innerHTML = `
                 <div style="grid-column: 1 / -1; text-align: center; padding: 2rem; color: var(--text-secondary);">
-                    <p style="font-size: 1.125rem; margin-bottom: 0.5rem;">🔍 Seçilen güven eşiğinde nesne bulunamadı</p>
-                    <p style="font-size: 0.875rem;">Güven eşiğini düşürmeyi deneyin (şu an: %${Math.round(confidenceThreshold)})</p>
+                    <p style="font-size: 1.125rem; margin-bottom: 0.5rem;">🔍 No objects at this confidence threshold</p>
+                    <p style="font-size: 0.875rem;">Try a lower threshold (now: ${Math.round(confidenceThreshold)}%)</p>
                 </div>
             `;
             return;
@@ -268,23 +268,29 @@ export default class DetectModule {
         return `
             <div class="result-card">
                 <div class="result-header">
-                    <div class="result-name">${obj.name}</div>
+                    <div class="result-name">${this.escapeHtml(obj.name)}</div>
                     <div class="confidence-badge ${confidenceClass}">
-                        %${obj.confidence}
+                        ${Number(obj.confidence)}%
                     </div>
                 </div>
                 <div class="result-details">
-                    ${obj.description || 'Açıklama yok'}
+                    ${this.escapeHtml(obj.description || 'No description')}
                 </div>
                 ${obj.location ? `
                     <div class="result-location">
-                        📍 ${obj.location}
+                        📍 ${this.escapeHtml(obj.location)}
                     </div>
                 ` : ''}
             </div>
         `;
     }
     
+    escapeHtml(text) {
+        const div = document.createElement('div');
+        div.textContent = text;
+        return div.innerHTML;
+    }
+
     clearAll() {
         this.selectedFile = null;
         this.confidence = 0.3;
@@ -294,7 +300,7 @@ export default class DetectModule {
         document.getElementById('uploadSection').style.display = 'block';
         document.getElementById('fileInput').value = '';
         document.getElementById('confidenceSlider').value = 0.3;
-        document.getElementById('confidenceValue').textContent = '%30';
+        document.getElementById('confidenceValue').textContent = '30%';
     }
 }
 
